@@ -1,0 +1,16 @@
+# M1 checkpoint on one H100: the 150M model trains (loss falls, no NaNs, throughput logged).
+# OpenDiLoCo 150M recipe: lr 4e-4, warmup 1000, batch 512 x 1024, AdamW(0.9, 0.95), wd 0.1, clip 1.0.
+# Shortened to 2,000 steps (~1B tokens) for the checkpoint; the warmup is kept at the reference value.
+name: m1_150m_1gpu
+model: {size: 150M, max_seq_len: 1024}
+data: {kind: shards, path: /data/fineweb_edu_3B}
+train:
+  seed: 0
+  total_tokens: 1048576000
+  seq_len: 1024
+  global_batch_seqs: 512
+  micro_batch_seqs: 32
+  warmup_steps: 1000
+  eval_interval: 250
+  eval_seqs: 512
+  compile: true

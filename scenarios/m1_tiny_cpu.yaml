@@ -1,0 +1,17 @@
+# M1 checkpoint: tiny model, single island, synthetic Markov data, CPU, ~1-2 min.
+# The synthetic chain has a known entropy floor (logged in run_meta.json); loss should approach it.
+name: m1_tiny_cpu
+model: {size: tiny, max_seq_len: 256}
+data: {kind: synthetic, vocab_size: 512, synthetic_tokens: 2000000, synthetic_branching: 4}
+train:
+  seed: 0
+  total_tokens: 1024000        # 250 steps x 16 seqs x 256 tokens
+  seq_len: 256
+  global_batch_seqs: 16
+  micro_batch_seqs: 16
+  lr: 1.0e-3
+  warmup_steps: 50
+  eval_interval: 50
+  eval_seqs: 128
+  log_interval: 10
+  device: cpu

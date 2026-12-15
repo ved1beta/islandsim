@@ -1,0 +1,14 @@
+# Tiny model on real FineWeb-Edu shards (run `islandsim prep-data` first). CPU or MPS-free GPU.
+name: m1_tiny_fineweb
+model: {size: tiny, max_seq_len: 512}
+data: {kind: shards, path: data/fineweb_edu_small}
+train:
+  seed: 0
+  total_tokens: 20000000
+  seq_len: 512
+  global_batch_seqs: 32
+  micro_batch_seqs: 16
+  lr: 1.0e-3
+  warmup_steps: 100
+  eval_interval: 200
+  eval_seqs: 256

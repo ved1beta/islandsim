@@ -1,0 +1,30 @@
+# Streaming DiLoCo on the same 2 x 4 GPU, 25 Gbps / 150 ms link as diloco_2islands_25gbps_150ms.yaml.
+# Paper defaults (arXiv 2501.18512): H=100, fragments of ~3 blocks (12 blocks -> 4 fragments,
+# strided), overlap tau=1, mixing alpha=0.5, outer lr 0.4, Nesterov momentum 0.9.
+# The paper also quantizes to 4 bits; that variant is `-o compressor.name=intk -o compressor.params.bits=4`.
+name: streaming_diloco_2islands_25gbps
+model: {size: 150M, max_seq_len: 1024}
+data: {kind: shards, path: /data/fineweb_edu_3B}
+train:
+  seed: 0
+  total_tokens: 2988441600
+  seq_len: 1024
+  global_batch_seqs: 512
+  micro_batch_seqs: 32
+  warmup_steps: 1000
+  eval_interval: 500
+  eval_seqs: 1024
+  compile: true
+islands:
+  - {gpus: [0, 1, 2, 3]}
+  - {gpus: [4, 5, 6, 7]}
+links:
+  default:
+    bandwidth_gbps: 25
+    rtt_ms: 150
+    jitter: {dist: lognormal, median_ms: 2, sigma: 0.5}
+algorithm:
+  name: streaming_diloco
+  params: {H: 100, num_fragments: 4, tau: 1, alpha: 0.5, outer_lr: 0.4, outer_momentum: 0.9}
+compressor: {name: identity}
+merge_policy: {name: sync_wait}

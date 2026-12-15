@@ -1,0 +1,28 @@
+# Two islands of 4 GPUs over one long fat link, roughly the US-Asia setup in the Streaming DiLoCo
+# discussion: 25 Gbps, 150 ms RTT, small lognormal jitter, no loss (dedicated link).
+# DiLoCo with H=100 (the Streaming DiLoCo paper's DiLoCo baseline); compare with
+# streaming_diloco_2islands_25gbps.yaml, which uses the same link, H and tokens.
+name: diloco_2islands_25gbps_150ms
+model: {size: 150M, max_seq_len: 1024}
+data: {kind: shards, path: /data/fineweb_edu_3B}
+train:
+  seed: 0
+  total_tokens: 2988441600      # 5700 steps x 512 x 1024
+  seq_len: 1024
+  global_batch_seqs: 512        # 256 per island
+  micro_batch_seqs: 32
+  warmup_steps: 1000
+  eval_interval: 500
+  eval_seqs: 1024
+  compile: true
+islands:
+  - {gpus: [0, 1, 2, 3]}
+  - {gpus: [4, 5, 6, 7]}
+links:
+  default:
+    bandwidth_gbps: 25
+    rtt_ms: 150
+    jitter: {dist: lognormal, median_ms: 2, sigma: 0.5}
+algorithm: {name: diloco, params: {H: 100, outer_lr: 0.7, outer_momentum: 0.9}}
+compressor: {name: identity}
+merge_policy: {name: sync_wait}

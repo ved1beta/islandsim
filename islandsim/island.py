@@ -111,6 +111,40 @@ class Island:
         world = 1 if self.dp_group is None else dist.get_world_size(self.dp_group)
         return StepStats(float(loss_sum) / self.grad_accum, self.tokens_per_step_per_rank * world, lr, float(gn))
 
+    # ---- rejoin: inner AdamW state as one flat fp32 tensor [exp_avg..., exp_avg_sq..., step] ----
+    def inner_state_numel(self) -> int:
+        return 2 * sum(p.numel() for p in self.model.parameters()) + 1
+
+    @torch.no_grad()
+    def export_inner(self) -> torch.Tensor:
+        params = list(self.model.parameters())
+        avg, sq, step = [], [], 0.0
+        for p in params:
+            st = self.opt.state.get(p, {})
+            avg.append(st["exp_avg"].reshape(-1).float() if "exp_avg" in st else torch.zeros(p.numel(), device=p.device))
+            sq.append(st["exp_avg_sq"].reshape(-1).float() if "exp_avg_sq" in st else torch.zeros(p.numel(), device=p.device))
+            if "step" in st:
+                step = float(st["step"])
+        return torch.cat(avg + sq + [torch.tensor([step], device=params[0].device)])
+
+    @torch.no_grad()
+    def import_inner(self, flat: torch.Tensor, step: int) -> None:
+        """Load a donor's AdamW moments and set the LR-schedule position to ``step``."""
+        params = list(self.model.parameters())
+        n_tot = sum(p.numel() for p in params)
+        adam_step = float(flat[-1])
+        fused = bool(self.opt.param_groups[0].get("fused"))
+        o = 0
+        for p in params:
+            n = p.numel()
+            self.opt.state[p] = {
+                "step": torch.tensor(adam_step, dtype=torch.float32, device=p.device if fused else "cpu"),
+                "exp_avg": flat[o:o + n].view_as(p).to(p.device, p.dtype).clone(),
+                "exp_avg_sq": flat[n_tot + o:n_tot + o + n].view_as(p).to(p.device, p.dtype).clone(),
+            }
+            o += n
+        self.step = step
+
     @torch.no_grad()
     def evaluate(self, val, n_seqs: int) -> float:
         """Mean per-token loss (nats) on the fixed held-out windows."""

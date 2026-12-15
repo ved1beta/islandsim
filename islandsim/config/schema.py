@@ -4,8 +4,8 @@ A scenario fully determines a run: model, data, training hyperparameters and (fr
 islands, links, algorithm, compressor and merge policy. Same scenario + same seed must give
 bit-identical results in virtual mode.
 
-M1 implements ``model``, ``data`` and ``train``. Fields for later milestones are accepted
-with defaults so scenario files can be written ahead of the code that uses them.
+Links (``link.LinkParams``) and faults (``faults.py``) are validated by their own modules when
+the run is planned.
 """
 
 from __future__ import annotations
@@ -116,6 +116,9 @@ class Scenario(_Strict):
     islands: list[IslandConfig] = Field(default_factory=lambda: [IslandConfig()])
     links: dict[str, Any] = Field(default_factory=dict)
     topology: Literal["mesh", "star", "ring", "butterfly"] = "mesh"
+    topology_hub: int = 0  # star only
+    mode: Literal["virtual", "real"] = "virtual"  # real: payloads cross shaped local TCP sockets (M5)
+    real_port_base: int = 29700  # real mode: island i's leader listens on real_port_base + i
     algorithm: PluginConfig = Field(default_factory=lambda: PluginConfig(name="single"))
     compressor: PluginConfig = Field(default_factory=lambda: PluginConfig(name="identity"))
     merge_policy: PluginConfig = Field(default_factory=lambda: PluginConfig(name="sync_wait"))

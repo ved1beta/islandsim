@@ -1,0 +1,27 @@
+# Four islands of 2 GPUs, island 3 runs at 0.4x speed (older GPUs or shared cluster).
+# Links: 10 Gbps, 50 ms. Under sync_wait the three fast islands wait ~1.5 steps of idle per step
+# of their own; try `-o merge_policy.name=drop_late -o merge_policy.params.deadline_s=5` to see the
+# other end of the trade-off (the straggler's contributions arrive late and are dropped).
+name: diloco_4islands_straggler
+model: {size: 150M, max_seq_len: 1024}
+data: {kind: shards, path: /data/fineweb_edu_3B}
+train:
+  seed: 0
+  total_tokens: 2988441600
+  seq_len: 1024
+  global_batch_seqs: 512
+  micro_batch_seqs: 32
+  warmup_steps: 1000
+  eval_interval: 500
+  eval_seqs: 1024
+  compile: true
+islands:
+  - {gpus: [0, 1]}
+  - {gpus: [2, 3]}
+  - {gpus: [4, 5]}
+  - {gpus: [6, 7], speed: 0.4}
+links:
+  default: {bandwidth_gbps: 10, rtt_ms: 50, jitter: {dist: lognormal, median_ms: 2, sigma: 0.5}}
+algorithm: {name: diloco, params: {H: 50, outer_lr: 0.7, outer_momentum: 0.9}}
+compressor: {name: identity}
+merge_policy: {name: sync_wait}

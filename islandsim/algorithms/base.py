@@ -55,9 +55,9 @@ class OuterAlgorithm(ABC):
         self.n_islands = n_islands
 
     # ---- schedule part (tensor-free) ----
-    def fragments(self, n_params: int) -> list[list[int]]:
+    def fragments(self, param_names: list[str]) -> list[list[int]]:
         """Parameter indices (into ``model.parameters()`` order) for each fragment."""
-        return [list(range(n_params))]
+        return [list(range(len(param_names)))]
 
     @abstractmethod
     def schedule(self, island: int, step: int) -> list[SendSpec]: ...
@@ -72,6 +72,16 @@ class OuterAlgorithm(ABC):
 
     def on_receive(self, state: IslandState, fragment: int, origin_step: int, delta: torch.Tensor) -> None:
         raise NotImplementedError
+
+    # ---- rejoin after a crash: copy a donor's outer state (flat fp32, fixed size) ----
+    def state_numel(self, frag_numel: list[int]) -> int:
+        return 0
+
+    def export_state(self, state: IslandState) -> torch.Tensor:
+        return torch.zeros(0)
+
+    def import_state(self, state: IslandState, flat: torch.Tensor) -> None:
+        """Load a donor's outer state and set the local params to the global params."""
 
     def global_params(self, state: IslandState) -> list[torch.Tensor] | None:
         """Flat global copies per fragment for evaluation, or None to evaluate the local model."""

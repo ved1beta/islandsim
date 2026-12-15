@@ -1,0 +1,40 @@
+# Four islands of 2 GPUs on public-internet links, after OpenDiLoCo's global run (127-935 Mbit/s
+# between sites, H=500, fp16 all-reduce). Per-pair bandwidth and RTT below are illustrative
+# (US-East, US-West, EU, Asia), not measured. TCP: 8 streams per transfer; loss 1e-6 everywhere
+# and 1e-5 on the worst path, where the Mathis bound (~118 Mbit/s) binds below the 127 Mbit/s
+# capacity. 1% of transfers stall for 30 s (connection hang + reconnect).
+name: diloco_4islands_internet
+model: {size: 150M, max_seq_len: 1024}
+data: {kind: shards, path: /data/fineweb_edu_3B}
+train:
+  seed: 0
+  total_tokens: 2988441600
+  seq_len: 1024
+  global_batch_seqs: 512
+  micro_batch_seqs: 32
+  warmup_steps: 1000
+  eval_interval: 500
+  eval_seqs: 1024
+  compile: true
+islands:
+  - {gpus: [0, 1]}
+  - {gpus: [2, 3]}
+  - {gpus: [4, 5]}
+  - {gpus: [6, 7]}
+links:
+  default: &inet
+    bandwidth_gbps: 0.3
+    rtt_ms: 150
+    jitter: {dist: lognormal, median_ms: 5, sigma: 1.0}
+    loss_rate: 1.0e-6
+    streams: 8
+    stall: {prob: 0.01, duration_s: 30}
+  "0-1": {<<: *inet, bandwidth_gbps: 0.935, rtt_ms: 40}
+  "0-2": {<<: *inet, bandwidth_gbps: 0.400, rtt_ms: 90}
+  "0-3": {<<: *inet, bandwidth_gbps: 0.127, rtt_ms: 250, loss_rate: 1.0e-5}
+  "1-2": {<<: *inet, bandwidth_gbps: 0.600, rtt_ms: 140}
+  "1-3": {<<: *inet, bandwidth_gbps: 0.200, rtt_ms: 180}
+  "2-3": {<<: *inet, bandwidth_gbps: 0.300, rtt_ms: 160}
+algorithm: {name: diloco, params: {H: 500, outer_lr: 0.7, outer_momentum: 0.9}}
+compressor: {name: fp16}
+merge_policy: {name: sync_wait}

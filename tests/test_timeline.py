@@ -2,6 +2,7 @@ import pytest
 
 from islandsim.algorithms.diloco import DiLoCo
 from islandsim.link import LinkModel
+from islandsim.topology import Topology
 from islandsim.merge import SyncWait
 from islandsim.timeline import ApplyOp, SendOp, StepEndOp, StepOp, build_timeline
 
@@ -9,7 +10,7 @@ from islandsim.timeline import ApplyOp, SendOp, StepEndOp, StepOp, build_timelin
 def _tl(n=3, steps=20, H=5, times=None, links=None, nbytes=1_000_000, seed=0):
     algo = DiLoCo(n, H=H)
     return build_timeline(n, steps, times or [1.0] * n, algo.schedule, lambda f: nbytes, [100] * n,
-                          LinkModel(links or {}, n, seed), SyncWait())
+                          Topology("mesh", n, LinkModel(links or {}, n, seed)), SyncWait())
 
 
 def test_deterministic():
@@ -32,7 +33,7 @@ def test_every_message_sent_before_consumed():
 def test_ideal_links_no_blocking():
     tl = _tl()
     assert all(op.blocked_s == 0 for op in tl.ops if isinstance(op, StepEndOp))
-    assert tl.resume_times[0][-1] == pytest.approx(20.0)
+    assert tl.end_time[0] == pytest.approx(20.0)
 
 
 def test_sync_wait_blocks_for_transfer():
@@ -41,7 +42,7 @@ def test_sync_wait_blocks_for_transfer():
     tl = _tl(steps=10, H=5, links={"default": {"bandwidth_gbps": 0.008, "rtt_ms": 100}})
     syncs = [op for op in tl.ops if isinstance(op, StepEndOp) and op.island == 0 and op.step % 5 == 0]
     assert [round(o.blocked_s, 6) for o in syncs] == [1.05, 1.05]
-    assert tl.resume_times[0][-1] == pytest.approx(10 + 2 * 1.05)
+    assert tl.end_time[0] == pytest.approx(10 + 2 * 1.05)
 
 
 def test_straggler_makes_others_wait():

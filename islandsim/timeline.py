@@ -1,25 +1,27 @@
 """Phase A: build the full, deterministic event timeline of a run without touching tensors.
 
 A discrete-event simulation over islands. Each island finishes inner steps at
-``step_time / speed`` intervals, sends messages according to the algorithm's schedule,
-and at apply points asks the merge policy whether to apply now or wait. Transfer times come
-from the link model. Every decision depends only on (scenario, seed), so every rank computes
-the same timeline. The output is a single ordered op list in which every message is sent
-before it is consumed: the executor (Phase B) replays it.
+``step_time / (speed * slow_factor)`` intervals, sends messages according to the algorithm's
+schedule (to every *active* island, through the topology), and at apply points asks the merge
+policy whether to apply now or wait. Crashes take an island down; on rejoin it copies a donor's
+state over the donor->joiner link. Every decision depends only on (scenario, seed), so every
+rank computes the same timeline. The output is one ordered op list in which every message is
+sent before it is consumed or dropped: the executor (Phase B) replays it.
 """
 
 from __future__ import annotations
 
 import heapq
 import itertools
-from bisect import bisect_left
+from bisect import bisect_right
 from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Callable
 
 from islandsim.algorithms.base import SendSpec
-from islandsim.link import LinkModel
+from islandsim.faults import FaultPlan
 from islandsim.merge.base import ApplyContext, Delivery, Include, MergePolicy, Wait
+from islandsim.topology import Topology
 
 
 @dataclass(frozen=True)
@@ -36,7 +38,7 @@ class SendOp:
     msg_id: int
     fragment: int
     origin_step: int
-    dsts: tuple[int, ...]  # other islands only
+    dsts: tuple[int, ...]  # other active islands
     nbytes: int
 
 
@@ -62,23 +64,65 @@ class StepEndOp:
     blocked_s: float  # time spent blocked on communication after this step
 
 
-Op = StepOp | SendOp | ApplyOp | StepEndOp
+@dataclass(frozen=True)
+class DropOp:
+    """``island`` will never apply message ``msg_id`` (late, or it crashed): receive and discard."""
+
+    island: int
+    msg_id: int
+    src: int
+
+
+@dataclass(frozen=True)
+class CrashOp:
+    island: int
+    step: int  # the step it was about to start
+    t: float
+    lost_steps: int  # steps trained since its last send, now wasted
+
+
+@dataclass(frozen=True)
+class JoinOp:
+    """``island`` copies ``donor``'s state (as of donor's end of ``step``) and resumes at ``step``+1."""
+
+    island: int
+    donor: int
+    step: int
+    msg_id: int
+    nbytes: int
+    t_up: float  # back up, looking for a donor
+    t_join: float  # state received; next step starts here
+    t_crash: float
+
+
+Op = StepOp | SendOp | ApplyOp | StepEndOp | DropOp | CrashOp | JoinOp
 
 
 @dataclass
 class Timeline:
     ops: list[Op]
     deliveries: list[Delivery]
-    step_end_times: list[list[float]]  # [island][k-1] = end time of step k (excl. blocking)
-    resume_times: list[list[float]]  # [island][k-1] = time step k+1 starts
+    step_ends: list[list[tuple[float, int]]]  # [island] -> (t_end, step), ascending
+    end_time: list[float]  # when each island finished (or went quiet)
+    blocked_s: list[float]
+    down_s: list[float]
     consumed: dict[tuple[int, int], int] = field(default_factory=dict)  # (msg_id, dst) -> apply_step
+    dropped: dict[tuple[int, int], str] = field(default_factory=dict)  # (msg_id, dst) -> reason
+    tokens_by_time: list[tuple[float, int]] = field(default_factory=list)  # cumulative, all islands
 
     def ops_for(self, islands: set[int]) -> list[Op]:
-        return [op for op in self.ops if op.island in islands]
+        return [op for op in self.ops
+                if op.island in islands or (isinstance(op, JoinOp) and op.donor in islands)]
 
     def arrival_step(self, d: Delivery) -> int:
-        """Number of steps the receiver had completed when the message arrived."""
-        return bisect_left(self.step_end_times[d.dst], d.arrival_time + 1e-12)
+        """The receiver's step count when the message arrived."""
+        se = self.step_ends[d.dst]
+        idx = bisect_right([t for t, _ in se], d.arrival_time + 1e-12)
+        return se[idx - 1][1] if idx else 0
+
+    def tokens_at(self, t: float) -> int:
+        idx = bisect_right([x for x, _ in self.tokens_by_time], t + 1e-12)
+        return self.tokens_by_time[idx - 1][1] if idx else 0
 
     def delivery_records(self) -> list[dict]:
         out = []
@@ -87,10 +131,11 @@ class Timeline:
                 continue
             c = self.consumed.get((d.msg_id, d.dst))
             out.append({"msg_id": d.msg_id, "src": d.src, "dst": d.dst, "fragment": d.fragment,
-                        "origin_step": d.origin_step, "nbytes": d.nbytes, "send_time_s": d.send_time,
-                        "arrival_time_s": d.arrival_time, "transfer_s": d.arrival_time - d.send_time,
-                        "arrival_step": self.arrival_step(d), "consumed_step": c,
-                        "staleness": None if c is None else c - d.origin_step, "dropped": c is None,
+                        "origin_step": d.origin_step, "nbytes": d.nbytes, "tokens": d.tokens,
+                        "send_time_s": d.send_time, "arrival_time_s": d.arrival_time,
+                        "transfer_s": d.arrival_time - d.send_time, "arrival_step": self.arrival_step(d),
+                        "consumed_step": c, "staleness": None if c is None else c - d.origin_step,
+                        "dropped": c is None, "drop_reason": self.dropped.get((d.msg_id, d.dst)),
                         "stalled": d.stalled, "retries": d.retries})
         return out
 
@@ -102,23 +147,90 @@ def build_timeline(
     schedule: Callable[[int, int], list[SendSpec]],
     nbytes: Callable[[int], int],
     tokens_per_step: list[int],
-    link: LinkModel,
+    topo: Topology,
     policy: MergePolicy,
+    faults: list[FaultPlan] | None = None,
+    state_nbytes: int = 0,
 ) -> Timeline:
+    n = n_islands
+    faults = faults or [FaultPlan([], []) for _ in range(n)]
     ops: list[Op] = []
     deliveries: list[Delivery] = []
-    inbox: list[list[Delivery]] = [[] for _ in range(n_islands)]  # unconsumed, per receiver
+    inbox: list[list[Delivery]] = [[] for _ in range(n)]  # unconsumed, per receiver
     consumed: dict[tuple[int, int], int] = {}
-    step_end = [[] for _ in range(n_islands)]
-    resume = [[] for _ in range(n_islands)]
-    pending: list[list[tuple[int, int, int]]] = [[] for _ in range(n_islands)]  # (apply_step, frag, origin)
-    last_send_step: dict[tuple[int, int], int] = defaultdict(int)  # (island, frag) -> step of previous send
+    dropped: dict[tuple[int, int], str] = {}
+    step_ends: list[list[tuple[float, int]]] = [[] for _ in range(n)]
+    end_time = [0.0] * n
+    blocked = [0.0] * n
+    down = [0.0] * n
+    pending: list[list[tuple[int, int, int]]] = [[] for _ in range(n)]  # (apply_step, frag, origin)
+    closed: set[tuple[int, int, int]] = set()  # (island, frag, origin) rounds already applied
+    sent: dict[tuple[int, int, int], tuple[int, ...]] = {}  # (src, frag, origin) -> dsts
+    last_send_step: dict[tuple[int, int], int] = defaultdict(int)  # (island, frag) -> step of last send
+    status = ["active"] * n  # active | down | joining | done
+    join_step = [0] * n
+    cur_step = [0] * n  # steps completed
+    crash_info: dict[int, tuple[float, int]] = {}  # island -> (t_crash, step)
+    joining: dict[int, float] = {}  # island -> t_up
     parked: dict[int, tuple[int, float, float]] = {}  # island -> (step, t_step_end, t_cursor)
+    token_events: list[tuple[float, int]] = []
     msg_ids, seq = itertools.count(), itertools.count()
     heap: list[tuple[float, int, str, int, int]] = []  # (time, seq, kind, island, step)
+    drop_late_eagerly = not getattr(policy, "uses_late", False)
 
-    for i in range(n_islands):
-        heapq.heappush(heap, (step_times[i], next(seq), "step", i, 1))
+    def dur(i: int, k: int) -> float:
+        return step_times[i] / faults[i].speed(k)
+
+    def recheck_parked(now: float, skip: int = -1) -> None:
+        for j, (kj, _, _) in list(parked.items()):
+            if j != skip:
+                heapq.heappush(heap, (now, next(seq), "recheck", j, kj))
+
+    def drop(d: Delivery, reason: str) -> None:
+        dropped[(d.msg_id, d.dst)] = reason
+        ops.append(DropOp(d.dst, d.msg_id, d.src))
+
+    def expected(i: int, frag: int, origin: int) -> tuple[int, ...]:
+        out = []
+        for j in range(n):
+            dsts = sent.get((j, frag, origin))
+            if j == i or (dsts is not None and i in dsts):
+                out.append(j)
+            elif dsts is None and status[j] == "active" and join_step[j] < origin and cur_step[j] < origin:
+                out.append(j)  # will send this round later
+        return tuple(out)
+
+    def schedule_next(i: int, k: int, t: float) -> None:
+        """Island i finished step k at time t (after applies): crash, finish or start step k+1."""
+        if k >= total_steps:
+            status[i] = "done"
+            end_time[i] = t
+            return
+        d = faults[i].pop_crash(k + 1)
+        if d is not None:
+            heapq.heappush(heap, (t, next(seq), "crash", i, k + 1))
+            crash_info[i] = (t, d)
+            return
+        heapq.heappush(heap, (t + dur(i, k + 1), next(seq), "step", i, k + 1))
+
+    def try_donate(j: int, k: int, t: float) -> None:
+        """Island j is at a clean point (end of step k, nothing in flight): serve joiners."""
+        if status[j] != "active" or pending[j]:
+            return
+        for i, t_up in sorted(joining.items()):
+            if t_up > t:
+                continue
+            mid = next(msg_ids)
+            tr = topo.transfer(state_nbytes, j, i, t)
+            t_join = t + tr.duration_s
+            t_crash = crash_info.pop(i)[0]
+            ops.append(JoinOp(i, j, k, mid, state_nbytes, t_up, t_join, t_crash))
+            del joining[i]
+            status[i] = "active"
+            join_step[i] = cur_step[i] = k
+            for f in [f for (isl, f) in last_send_step if isl == i]:
+                last_send_step[(i, f)] = k
+            schedule_next(i, k, t_join)
 
     def run_applies(i: int, k: int, t_end: float, t_cursor: float, now: float) -> None:
         """Process island i's apply points after step k; park it if the policy says wait."""
@@ -129,8 +241,8 @@ def build_timeline(
             apply_step, frag, origin = due[0]
             round_d = tuple(d for d in inbox[i] if d.origin_step == origin and d.fragment == frag)
             other = tuple(d for d in inbox[i] if not (d.origin_step == origin and d.fragment == frag))
-            ctx = ApplyContext(i, apply_step, frag, origin, t_cursor, now, n_islands,
-                               tuple(range(n_islands)), round_d, other)
+            ctx = ApplyContext(i, apply_step, frag, origin, t_cursor, now, n, expected(i, frag, origin),
+                               round_d, other)
             dec = policy.decide(ctx)
             if isinstance(dec, Wait):
                 parked[i] = (k, t_end, t_cursor)
@@ -144,46 +256,77 @@ def build_timeline(
                                dec.weights, t_cursor, dec.resume_time))
             for d in chosen:
                 consumed[(d.msg_id, i)] = apply_step
-            # A round is closed once applied: its other deliveries stay in the inbox (late arrivals
-            # for staleness-aware policies); sync policies never look at them.
             ids = set(dec.msg_ids)
             inbox[i] = [d for d in inbox[i] if d.msg_id not in ids]
+            closed.add((i, frag, origin))
+            if drop_late_eagerly:  # the rest of this round can never be applied
+                for d in [d for d in inbox[i] if d.fragment == frag and d.origin_step == origin]:
+                    drop(d, "late")
+                inbox[i] = [d for d in inbox[i] if not (d.fragment == frag and d.origin_step == origin)]
             pending[i].remove(due[0])
             t_cursor = dec.resume_time
         parked.pop(i, None)
-        resume[i].append(t_cursor)
+        blocked[i] += t_cursor - t_end
         ops.append(StepEndOp(i, k, t_cursor, t_cursor - t_end))
-        if k < total_steps:
-            heapq.heappush(heap, (t_cursor + step_times[i], next(seq), "step", i, k + 1))
+        end_time[i] = t_cursor
+        try_donate(i, k, t_cursor)
+        schedule_next(i, k, t_cursor)
+
+    for i in range(n):
+        schedule_next(i, 0, 0.0)
 
     while heap:
         now, _, kind, i, k = heapq.heappop(heap)
         if kind == "step":
-            ops.append(StepOp(i, k, now - step_times[i], now))
-            step_end[i].append(now)
+            if status[i] != "active":
+                continue
+            ops.append(StepOp(i, k, now - dur(i, k), now))
+            step_ends[i].append((now, k))
+            cur_step[i] = k
+            token_events.append((now, tokens_per_step[i]))
             for spec in schedule(i, k):
+                if k + spec.tau > total_steps:  # would be applied after training ends: don't send
+                    continue
                 mid = next(msg_ids)
                 nb = nbytes(spec.fragment)
                 tokens = (k - last_send_step[(i, spec.fragment)]) * tokens_per_step[i]
                 last_send_step[(i, spec.fragment)] = k
-                dsts = tuple(j for j in range(n_islands) if j != i)
+                dsts = tuple(j for j in range(n) if j != i and status[j] == "active")
+                sent[(i, spec.fragment, k)] = dsts
                 ops.append(SendOp(i, mid, spec.fragment, k, dsts, nb))
-                for j in range(n_islands):
+                for j in (i,) + dsts:
                     if j == i:
                         d = Delivery(mid, i, i, k, spec.fragment, 0, tokens, now, now)
                     else:
-                        tr = link.sample_transfer(nb, i, j, now)
+                        tr = topo.transfer(nb, i, j, now)
                         d = Delivery(mid, i, j, k, spec.fragment, nb, tokens, now, now + tr.duration_s,
                                      tr.stalled, tr.retries)
                     deliveries.append(d)
+                    if j != i and drop_late_eagerly and (j, spec.fragment, k) in closed:
+                        drop(d, "late")
+                        continue
                     inbox[j].append(d)
-                    if j != i and j in parked:  # new information: let the parked island re-check
-                        heapq.heappush(heap, (now, next(seq), "recheck", j, parked[j][0]))
-                # Each island registers the apply point of the rounds it sends itself. Schedules are
-                # step-based and shared, so every island registers the same rounds.
-                if k + spec.tau <= total_steps:
-                    pending[i].append((k + spec.tau, spec.fragment, k))
+                pending[i].append((k + spec.tau, spec.fragment, k))
+                recheck_parked(now, skip=i)
             run_applies(i, k, now, now, now)
+        elif kind == "crash":
+            lost = k - 1 - max([s for (isl, _), s in last_send_step.items() if isl == i], default=0)
+            ops.append(CrashOp(i, k, now, max(0, lost)))
+            status[i] = "down"
+            for d in inbox[i]:
+                drop(d, "crashed")
+            inbox[i] = []
+            pending[i] = []
+            t_c, down_steps = crash_info[i]
+            crash_info[i] = (t_c, k)
+            t_up = now + down_steps * step_times[i]
+            down[i] += t_up - now
+            heapq.heappush(heap, (t_up, next(seq), "up", i, k))
+            recheck_parked(now)
+        elif kind == "up":
+            status[i] = "joining"
+            joining[i] = now
+            end_time[i] = now
         else:  # recheck / wake
             if i not in parked or parked[i][0] != k:
                 continue
@@ -192,4 +335,13 @@ def build_timeline(
 
     if parked:
         raise RuntimeError(f"timeline deadlock: islands {sorted(parked)} still waiting")
-    return Timeline(ops, deliveries, step_end, resume, consumed)
+    # Deliveries nobody will ever apply (e.g. to an island that finished): drop at the end.
+    for d in deliveries:
+        if d.src != d.dst and (d.msg_id, d.dst) not in consumed and (d.msg_id, d.dst) not in dropped:
+            drop(d, "unconsumed")
+    token_events.sort()
+    cum, acc = [], 0
+    for t, tk in token_events:
+        acc += tk
+        cum.append((t, acc))
+    return Timeline(ops, deliveries, step_ends, end_time, blocked, down, consumed, dropped, cum)

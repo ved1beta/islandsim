@@ -1,0 +1,34 @@
+# M3 checkpoint, part 1: every scenario runs end to end with real tensors (tiny model, synthetic
+# data, CPU, single process). Simulated step time is pinned to the 150M runs' 0.147 s so links and
+# faults act on a comparable time scale; payloads are the tiny model's (~26 MB fp32), so absolute
+# communication fractions differ from the 150M dry runs (sweeps/m3_dry_150m.yaml).
+name: m3_tiny_cpu
+overrides:
+  - "model={size: tiny, max_seq_len: 128}"
+  - "data={kind: synthetic, vocab_size: 512, synthetic_tokens: 2000000}"
+  - train.total_tokens=819200
+  - train.seq_len=128
+  - train.global_batch_seqs=32
+  - train.micro_batch_seqs=8
+  - train.lr=1.0e-3
+  - train.warmup_steps=20
+  - train.eval_interval=50
+  - train.eval_seqs=64
+  - train.compile=false
+  - train.device=cpu
+  - timing.step_time_s=0.147
+runs:
+  - {scenario: scenarios/ddp_baseline.yaml, name: ddp}
+  - {scenario: scenarios/diloco_4islands_ideal.yaml, name: diloco_ideal}
+  - {scenario: scenarios/diloco_2islands_25gbps_150ms.yaml, name: diloco_25g, overrides: [algorithm.params.H=50]}
+  - {scenario: scenarios/streaming_diloco_2islands_25gbps.yaml, name: streaming_25g, overrides: [algorithm.params.H=50]}
+  - {scenario: scenarios/streaming_diloco_2islands_25gbps.yaml, name: streaming_25g_int4,
+     overrides: [algorithm.params.H=50, compressor.name=intk, compressor.params.bits=4]}
+  - {scenario: scenarios/diloco_4islands_internet.yaml, name: internet, overrides: [algorithm.params.H=50]}
+  - {scenario: scenarios/diloco_4islands_straggler.yaml, name: straggler_sync}
+  - {scenario: scenarios/diloco_4islands_straggler.yaml, name: straggler_droplate,
+     overrides: [merge_policy.name=drop_late, merge_policy.params.deadline_s=2.0]}
+  - {scenario: scenarios/diloco_4islands_straggler.yaml, name: straggler_tokw_late,
+     overrides: [merge_policy.name=token_weighted, merge_policy.params.deadline_s=2.0, merge_policy.params.include_late=true]}
+  - {scenario: scenarios/diloco_4islands_churn.yaml, name: churn,
+     overrides: ["islands=[{gpus: [0, 1]}, {gpus: [2, 3]}, {gpus: [4, 5]}, {gpus: [6, 7], faults: [{type: crash, at_step: 60, down_steps: 30, every: 80}]}]"]}

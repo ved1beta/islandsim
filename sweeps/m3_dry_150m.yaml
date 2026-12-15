@@ -1,0 +1,23 @@
+# M3 checkpoint, part 2: timelines of every scenario at full scale (150M, 5700 steps), no training.
+# Communication fraction, staleness, drops and fault recovery depend only on the timeline.
+name: m3_dry_150m
+dry_run: true
+runs:
+  - {scenario: scenarios/ddp_baseline.yaml, name: ddp}
+  - {scenario: scenarios/diloco_4islands_ideal.yaml, name: diloco_ideal}
+  - {scenario: scenarios/diloco_2islands_25gbps_150ms.yaml, name: diloco_25g}
+  - {scenario: scenarios/streaming_diloco_2islands_25gbps.yaml, name: streaming_25g}
+  - {scenario: scenarios/streaming_diloco_2islands_25gbps.yaml, name: streaming_25g_int4,
+     overrides: [compressor.name=intk, compressor.params.bits=4]}
+  - {scenario: scenarios/diloco_4islands_internet.yaml, name: internet_mesh}
+  - {scenario: scenarios/diloco_4islands_internet.yaml, name: internet_star, overrides: [topology=star]}
+  - {scenario: scenarios/diloco_4islands_internet.yaml, name: internet_ring, overrides: [topology=ring]}
+  - {scenario: scenarios/diloco_4islands_internet.yaml, name: internet_butterfly, overrides: [topology=butterfly]}
+  - {scenario: scenarios/diloco_4islands_internet.yaml, name: internet_H50_fp32,
+     overrides: [algorithm.params.H=50, compressor.name=identity]}
+  - {scenario: scenarios/diloco_4islands_straggler.yaml, name: straggler_sync}
+  - {scenario: scenarios/diloco_4islands_straggler.yaml, name: straggler_droplate_5s,
+     overrides: [merge_policy.name=drop_late, merge_policy.params.deadline_s=5]}
+  - {scenario: scenarios/diloco_4islands_straggler.yaml, name: straggler_tokw_late,
+     overrides: [merge_policy.name=token_weighted, merge_policy.params.deadline_s=5, merge_policy.params.include_late=true]}
+  - {scenario: scenarios/diloco_4islands_churn.yaml, name: churn}

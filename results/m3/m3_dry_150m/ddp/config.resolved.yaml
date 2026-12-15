@@ -1,0 +1,68 @@
+name: ddp_baseline
+description: ''
+model:
+  size: 150M
+  d_model: null
+  n_layers: null
+  n_heads: null
+  ffn_dim: null
+  max_seq_len: 1024
+  rope_theta: 10000.0
+  tie_embeddings: false
+  init_std: 0.02
+data:
+  kind: shards
+  path: /data/fineweb_edu_3B
+  vocab_size: 512
+  synthetic_tokens: 2000000
+  synthetic_branching: 4
+train:
+  seed: 0
+  total_tokens: 2988441600
+  seq_len: 1024
+  global_batch_seqs: 512
+  micro_batch_seqs: 32
+  lr: 0.0004
+  weight_decay: 0.1
+  betas:
+  - 0.9
+  - 0.95
+  warmup_steps: 1000
+  min_lr_ratio: 0.0
+  grad_clip: 1.0
+  precision: auto
+  device: auto
+  compile: true
+  eval_interval: 500
+  eval_seqs: 1024
+  log_interval: 10
+timing:
+  peak_tflops: 989.0
+  mfu: 0.4
+  step_time_s: null
+islands:
+- gpus:
+  - 0
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+  - 6
+  - 7
+  speed: 1.0
+  faults: []
+links: {}
+topology: mesh
+topology_hub: 0
+mode: virtual
+real_port_base: 29700
+algorithm:
+  name: ddp
+  params: {}
+compressor:
+  name: identity
+  params: {}
+merge_policy:
+  name: sync_wait
+  params: {}

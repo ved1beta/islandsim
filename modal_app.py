@@ -8,6 +8,8 @@
 
 Always use --detach: without it, a local network blip or laptop sleep cancels the GPU run
 (this killed the first 150M run at step 1500). Spend is capped by each function's timeout.
+GPU containers can be preempted; Modal then restarts the function, which moves the partial run
+directory aside (``<name>.preempted-<time>``) and reruns from step 0.
 """
 
 from __future__ import annotations
@@ -58,7 +60,14 @@ def train_remote(scenario: str, overrides: list[str], name: str | None) -> dict:
 
 @app.function(gpu="H100:8", timeout=60 * 60, volumes={"/data": data_vol, "/runs": runs_vol})
 def train_multi_remote(scenario: str, overrides: list[str], name: str, nproc: int) -> None:
+    import os
     import sys
+    import time
+
+    # Modal restarts preempted containers with the same input: keep the partial run for the
+    # record and start over (runs are deterministic, there is no mid-run checkpoint).
+    if os.path.exists(f"/runs/{name}"):
+        os.rename(f"/runs/{name}", f"/runs/{name}.preempted-{int(time.time())}")
 
     cmd = [sys.executable, "-m", "torch.distributed.run", "--nproc_per_node", str(nproc), "-m", "islandsim.cli",
            "run", f"/root/{scenario}", "--out", "/runs", "--name", name]
@@ -68,6 +77,12 @@ def train_multi_remote(scenario: str, overrides: list[str], name: str, nproc: in
         subprocess.run(cmd, check=True, cwd="/root")
     finally:
         runs_vol.commit()
+
+
+@app.function(gpu="H100:4", timeout=90 * 60, volumes={"/data": data_vol, "/runs": runs_vol})
+def train_multi4_remote(scenario: str, overrides: list[str], name: str, nproc: int) -> None:
+    """Same as train_multi_remote on 4 GPUs (8-GPU capacity is sometimes scarce)."""
+    train_multi_remote.local(scenario, overrides, name, nproc)
 
 
 @app.local_entrypoint()
@@ -82,4 +97,7 @@ def train(scenario: str, overrides: str = "", name: str = ""):
 
 @app.local_entrypoint()
 def train_multi(scenario: str, name: str, overrides: str = "", nproc: int = 8):
-    train_multi_remote.remote(scenario, [o for o in overrides.split(",") if o], name, nproc)
+    """``overrides`` is split on ';' if it contains one (for values with commas), else on ','."""
+    ovs = [o for o in overrides.split(";" if ";" in overrides else ",") if o]
+    fn = train_multi4_remote if nproc == 4 else train_multi_remote
+    fn.remote(scenario, ovs, name, nproc)

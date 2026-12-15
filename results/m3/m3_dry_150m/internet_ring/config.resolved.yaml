@@ -1,0 +1,164 @@
+name: diloco_4islands_internet
+description: ''
+model:
+  size: 150M
+  d_model: null
+  n_layers: null
+  n_heads: null
+  ffn_dim: null
+  max_seq_len: 1024
+  rope_theta: 10000.0
+  tie_embeddings: false
+  init_std: 0.02
+data:
+  kind: shards
+  path: /data/fineweb_edu_3B
+  vocab_size: 512
+  synthetic_tokens: 2000000
+  synthetic_branching: 4
+train:
+  seed: 0
+  total_tokens: 2988441600
+  seq_len: 1024
+  global_batch_seqs: 512
+  micro_batch_seqs: 32
+  lr: 0.0004
+  weight_decay: 0.1
+  betas:
+  - 0.9
+  - 0.95
+  warmup_steps: 1000
+  min_lr_ratio: 0.0
+  grad_clip: 1.0
+  precision: auto
+  device: auto
+  compile: true
+  eval_interval: 500
+  eval_seqs: 1024
+  log_interval: 10
+timing:
+  peak_tflops: 989.0
+  mfu: 0.4
+  step_time_s: null
+islands:
+- gpus:
+  - 0
+  - 1
+  speed: 1.0
+  faults: []
+- gpus:
+  - 2
+  - 3
+  speed: 1.0
+  faults: []
+- gpus:
+  - 4
+  - 5
+  speed: 1.0
+  faults: []
+- gpus:
+  - 6
+  - 7
+  speed: 1.0
+  faults: []
+links:
+  default:
+    bandwidth_gbps: 0.3
+    rtt_ms: 150
+    jitter:
+      dist: lognormal
+      median_ms: 5
+      sigma: 1.0
+    loss_rate: 1.0e-06
+    streams: 8
+    stall:
+      prob: 0.01
+      duration_s: 30
+  0-1:
+    bandwidth_gbps: 0.935
+    rtt_ms: 40
+    jitter:
+      dist: lognormal
+      median_ms: 5
+      sigma: 1.0
+    loss_rate: 1.0e-06
+    streams: 8
+    stall:
+      prob: 0.01
+      duration_s: 30
+  0-2:
+    bandwidth_gbps: 0.4
+    rtt_ms: 90
+    jitter:
+      dist: lognormal
+      median_ms: 5
+      sigma: 1.0
+    loss_rate: 1.0e-06
+    streams: 8
+    stall:
+      prob: 0.01
+      duration_s: 30
+  0-3:
+    bandwidth_gbps: 0.127
+    rtt_ms: 250
+    jitter:
+      dist: lognormal
+      median_ms: 5
+      sigma: 1.0
+    loss_rate: 1.0e-05
+    streams: 8
+    stall:
+      prob: 0.01
+      duration_s: 30
+  1-2:
+    bandwidth_gbps: 0.6
+    rtt_ms: 140
+    jitter:
+      dist: lognormal
+      median_ms: 5
+      sigma: 1.0
+    loss_rate: 1.0e-06
+    streams: 8
+    stall:
+      prob: 0.01
+      duration_s: 30
+  1-3:
+    bandwidth_gbps: 0.2
+    rtt_ms: 180
+    jitter:
+      dist: lognormal
+      median_ms: 5
+      sigma: 1.0
+    loss_rate: 1.0e-06
+    streams: 8
+    stall:
+      prob: 0.01
+      duration_s: 30
+  2-3:
+    bandwidth_gbps: 0.3
+    rtt_ms: 160
+    jitter:
+      dist: lognormal
+      median_ms: 5
+      sigma: 1.0
+    loss_rate: 1.0e-06
+    streams: 8
+    stall:
+      prob: 0.01
+      duration_s: 30
+topology: ring
+topology_hub: 0
+mode: virtual
+real_port_base: 29700
+algorithm:
+  name: diloco
+  params:
+    H: 500
+    outer_lr: 0.7
+    outer_momentum: 0.9
+compressor:
+  name: fp16
+  params: {}
+merge_policy:
+  name: sync_wait
+  params: {}

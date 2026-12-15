@@ -81,3 +81,14 @@ def test_infinite_deadline_equals_sync_wait():
     ea = [(op.island, op.step, op.t_resume) for op in a.ops if isinstance(op, StepEndOp)]
     eb = [(op.island, op.step, op.t_resume) for op in b.ops if isinstance(op, StepEndOp)]
     assert ea == eb
+
+
+def test_run_ends_when_eval_island_finishes():
+    drop = _straggler(DropLate(deadline_s=0.5))
+    assert drop.t_stop is not None and drop.stopped == [2]
+    assert max(drop.end_time) == pytest.approx(drop.t_stop) and drop.t_stop < 46
+    steps2 = max(k for _, k in drop.step_ends[2])
+    assert 10 <= steps2 < 20  # the straggler got through about a third of its steps
+    assert drop.tokens_by_time[-1][1] < 3 * 40 * 100
+    sync = _straggler(SyncWait())
+    assert sync.stopped == [] and sync.tokens_by_time[-1][1] == 3 * 40 * 100

@@ -18,6 +18,7 @@ class TokenWeighted(MergePolicy):
         self.deadline_s = float(deadline_s)
         self.include_late = include_late
         self.uses_late = include_late
+        self.waits_for_all = math.isinf(self.deadline_s)
 
     def decide(self, ctx):
         r = _deadline_round(ctx, self.deadline_s)

@@ -64,6 +64,12 @@ class Wait:
 
 class MergePolicy(ABC):
     name = "base"
+    #: True if the policy always waits for every expected island (no deadline). Then every island
+    #: runs to total_steps; otherwise the run ends when the eval island finishes and islands still
+    #: behind are cut off there.
+    waits_for_all = True
+    #: True if the policy may apply messages of earlier rounds (so late messages are not dropped early).
+    uses_late = False
 
     @abstractmethod
     def decide(self, ctx: ApplyContext) -> Include | Wait: ...

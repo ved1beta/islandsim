@@ -1,0 +1,64 @@
+{
+  "sim_time_s": 1899.4845797629903,
+  "tokens": 2988441600,
+  "tokens_per_sim_s": 1573290.7925858947,
+  "comm_blocked_frac": 0.5577723394592947,
+  "blocked_s_per_island": [
+    1059.4860419354877,
+    1059.4585261793636
+  ],
+  "down_s_per_island": [
+    0.0,
+    0.0
+  ],
+  "bytes_sent": 67212478464,
+  "n_messages": 454,
+  "n_sends": 454,
+  "bytes_per_send": 148045106.74889868,
+  "late_or_dropped": 0,
+  "dropped_by_reason": {},
+  "staleness_mean": 1.0,
+  "staleness_max": 1,
+  "staleness_s_mean": 4.814646948925086,
+  "staleness_s_max": 6.39981281547648,
+  "stopped_islands": [],
+  "steps_per_island": [
+    5700,
+    5700
+  ],
+  "transfer_s_p50": 3.2530605823378664,
+  "transfer_s_p95": 6.395872717567499,
+  "transfer_s_max": 6.39981281547648,
+  "stalled_messages": 0,
+  "link_utilization": {
+    "0>1": {
+      "bytes": 33606239232,
+      "busy_s": 1075.399655424002,
+      "utilization": 0.5661534012338157
+    },
+    "1>0": {
+      "bytes": 33606239232,
+      "busy_s": 1075.399655424002,
+      "utilization": 0.5661534012338157
+    }
+  },
+  "ddp_ideal_sim_time_s": 839.9985378273973,
+  "goodput_vs_ddp_ideal": 0.4422244575063667,
+  "ddp_over_wan_sim_time_s": 55806.677676157335,
+  "speedup_vs_ddp_over_wan": 29.37990561793382,
+  "faults": {
+    "crashes": 0,
+    "rejoins": 0,
+    "lost_steps": 0,
+    "recovery": []
+  },
+  "n_params": 148261632,
+  "vocab_size": 32000,
+  "sim_step_times_s": [
+    0.14736816453112234,
+    0.14736816453112234
+  ],
+  "timeline_build_s": 0.022008895874023438,
+  "n_ops": 23708,
+  "dry_run": true
+}

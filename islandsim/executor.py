@@ -142,7 +142,8 @@ def make_plan(scenario: Scenario, vocab_size: int) -> Plan:
     state_nbytes = 4 * (algo.state_numel(frag_numel) + 2 * n_params + 1)
     t0 = time.time()
     tl = build_timeline(n, tc.total_steps, step_times, algo.schedule, lambda f: comp.nbytes(frag_numel[f]),
-                        [tok_island] * n, topo, policy, faults, state_nbytes)
+                        [tok_island] * n, topo, policy, faults, state_nbytes, 
+                        stop_island=None if policy.waits_for_all else eval_island)
     return Plan(algo, comp, policy, link, topo, n_params, frags, frag_numel, seqs_island, tok_island, step_times,
                 state_nbytes, eval_island, tl, time.time() - t0, vocab_size)
 
@@ -183,6 +184,11 @@ def timeline_summary(scenario: Scenario, plan: Plan) -> dict:
                               for k in sorted({r["drop_reason"] for r in recs if r["drop_reason"]})},
         "staleness_mean": statistics.fmean(stal) if stal else None,
         "staleness_max": max(stal) if stal else None,
+        "staleness_s_mean": statistics.fmean(sts) if (sts := [r["staleness_s"] for r in recs
+                                                              if r["staleness_s"] is not None]) else None,
+        "staleness_s_max": max(sts) if sts else None,
+        "stopped_islands": tl.stopped,
+        "steps_per_island": [max((k for _, k in se), default=0) for se in tl.step_ends],
         "transfer_s_p50": _pct(xfer, 0.5),
         "transfer_s_p95": _pct(xfer, 0.95),
         "transfer_s_max": max(xfer) if xfer else None,

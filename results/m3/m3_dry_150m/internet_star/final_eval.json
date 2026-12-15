@@ -1,0 +1,92 @@
+{
+  "sim_time_s": 1068.2393905060849,
+  "tokens": 2988441600,
+  "tokens_per_sim_s": 2797539.2281539137,
+  "comm_blocked_frac": 0.21082246114752018,
+  "blocked_s_per_island": [
+    222.25459918068339,
+    224.81243317546335,
+    228.24085267859942,
+    222.2876515164384
+  ],
+  "down_s_per_island": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "bytes_sent": 39141070848,
+  "n_messages": 132,
+  "n_sends": 44,
+  "bytes_per_send": 889569792.0,
+  "late_or_dropped": 0,
+  "dropped_by_reason": {},
+  "staleness_mean": 0.0,
+  "staleness_max": 0,
+  "staleness_s_mean": 20.399898557981466,
+  "staleness_s_max": 26.21490098383697,
+  "stopped_islands": [],
+  "steps_per_island": [
+    5700,
+    5700,
+    5700,
+    5700
+  ],
+  "transfer_s_p50": 16.184963192782448,
+  "transfer_s_p95": 24.149106542797085,
+  "transfer_s_max": 24.412550355290136,
+  "stalled_messages": 0,
+  "link_utilization": {
+    "0>1": {
+      "bytes": 3261755904,
+      "busy_s": 27.90807190588234,
+      "utilization": 0.026125297525923213
+    },
+    "0>2": {
+      "bytes": 3261755904,
+      "busy_s": 65.23511808,
+      "utilization": 0.061067882966845545
+    },
+    "0>3": {
+      "bytes": 3261755904,
+      "busy_s": 220.7743541982346,
+      "utilization": 0.20667123508115667
+    },
+    "1>0": {
+      "bytes": 3261755904,
+      "busy_s": 27.90807190588235,
+      "utilization": 0.02612529752592322
+    },
+    "2>0": {
+      "bytes": 3261755904,
+      "busy_s": 65.23511808,
+      "utilization": 0.061067882966845545
+    },
+    "3>0": {
+      "bytes": 3261755904,
+      "busy_s": 220.7743541982346,
+      "utilization": 0.20667123508115667
+    }
+  },
+  "ddp_ideal_sim_time_s": 839.9985378273973,
+  "goodput_vs_ddp_ideal": 0.7863392281663035,
+  "ddp_over_wan_sim_time_s": 187344.314274654,
+  "speedup_vs_ddp_over_wan": 175.3767141894089,
+  "faults": {
+    "crashes": 0,
+    "rejoins": 0,
+    "lost_steps": 0,
+    "recovery": []
+  },
+  "n_params": 148261632,
+  "vocab_size": 32000,
+  "sim_step_times_s": [
+    0.14736816453112234,
+    0.14736816453112234,
+    0.14736816453112234,
+    0.14736816453112234
+  ],
+  "timeline_build_s": 0.07233691215515137,
+  "n_ops": 45688,
+  "dry_run": true
+}

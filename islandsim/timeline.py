@@ -109,6 +109,9 @@ class Timeline:
     consumed: dict[tuple[int, int], int] = field(default_factory=dict)  # (msg_id, dst) -> apply_step
     dropped: dict[tuple[int, int], str] = field(default_factory=dict)  # (msg_id, dst) -> reason
     tokens_by_time: list[tuple[float, int]] = field(default_factory=list)  # cumulative, all islands
+    consumed_time: dict[tuple[int, int], float] = field(default_factory=dict)  # (msg_id, dst) -> sim time applied
+    t_stop: float | None = None  # when the eval island finished; islands still running stop here
+    stopped: list[int] = field(default_factory=list)  # islands cut off at t_stop before their last step
 
     def ops_for(self, islands: set[int]) -> list[Op]:
         return [op for op in self.ops
@@ -130,11 +133,13 @@ class Timeline:
             if d.src == d.dst:
                 continue
             c = self.consumed.get((d.msg_id, d.dst))
+            ct = self.consumed_time.get((d.msg_id, d.dst))
             out.append({"msg_id": d.msg_id, "src": d.src, "dst": d.dst, "fragment": d.fragment,
                         "origin_step": d.origin_step, "nbytes": d.nbytes, "tokens": d.tokens,
                         "send_time_s": d.send_time, "arrival_time_s": d.arrival_time,
                         "transfer_s": d.arrival_time - d.send_time, "arrival_step": self.arrival_step(d),
                         "consumed_step": c, "staleness": None if c is None else c - d.origin_step,
+                        "staleness_s": None if ct is None else ct - d.send_time,
                         "dropped": c is None, "drop_reason": self.dropped.get((d.msg_id, d.dst)),
                         "stalled": d.stalled, "retries": d.retries})
         return out
@@ -151,13 +156,19 @@ def build_timeline(
     policy: MergePolicy,
     faults: list[FaultPlan] | None = None,
     state_nbytes: int = 0,
+    stop_island: int | None = 0,
 ) -> Timeline:
+    """Simulate the run. It ends when ``stop_island`` (the eval island) has done ``total_steps``:
+    islands still behind (e.g. a straggler under drop_late) stop there. ``None``: run every island
+    to ``total_steps``."""
     n = n_islands
     faults = faults or [FaultPlan([], []) for _ in range(n)]
     ops: list[Op] = []
     deliveries: list[Delivery] = []
     inbox: list[list[Delivery]] = [[] for _ in range(n)]  # unconsumed, per receiver
     consumed: dict[tuple[int, int], int] = {}
+    consumed_t: dict[tuple[int, int], float] = {}
+    t_stop: list[float] = []
     dropped: dict[tuple[int, int], str] = {}
     step_ends: list[list[tuple[float, int]]] = [[] for _ in range(n)]
     end_time = [0.0] * n
@@ -176,7 +187,7 @@ def build_timeline(
     token_events: list[tuple[float, int]] = []
     msg_ids, seq = itertools.count(), itertools.count()
     heap: list[tuple[float, int, str, int, int]] = []  # (time, seq, kind, island, step)
-    drop_late_eagerly = not getattr(policy, "uses_late", False)
+    drop_late_eagerly = not policy.uses_late
 
     def dur(i: int, k: int) -> float:
         return step_times[i] / faults[i].speed(k)
@@ -205,6 +216,8 @@ def build_timeline(
         if k >= total_steps:
             status[i] = "done"
             end_time[i] = t
+            if i == stop_island and not t_stop:
+                t_stop.append(t)
             return
         d = faults[i].pop_crash(k + 1)
         if d is not None:
@@ -221,7 +234,7 @@ def build_timeline(
             if t_up > t:
                 continue
             mid = next(msg_ids)
-            tr = topo.transfer(state_nbytes, j, i, t)
+            tr = topo.link.sample_hop(state_nbytes, j, i, t)  # point-to-point, whatever the topology
             t_join = t + tr.duration_s
             t_crash = crash_info.pop(i)[0]
             ops.append(JoinOp(i, j, k, mid, state_nbytes, t_up, t_join, t_crash))
@@ -256,6 +269,7 @@ def build_timeline(
                                dec.weights, t_cursor, dec.resume_time))
             for d in chosen:
                 consumed[(d.msg_id, i)] = apply_step
+                consumed_t[(d.msg_id, i)] = dec.resume_time
             ids = set(dec.msg_ids)
             inbox[i] = [d for d in inbox[i] if d.msg_id not in ids]
             closed.add((i, frag, origin))
@@ -275,8 +289,28 @@ def build_timeline(
     for i in range(n):
         schedule_next(i, 0, 0.0)
 
+    stopped: list[int] = []
+    down_until: dict[int, float] = {}
+
+    def stop(i: int) -> None:
+        """Island i is cut off at t_stop (its pending step / wait / downtime never finishes)."""
+        if i in parked:
+            _, t_end, _ = parked.pop(i)
+            blocked[i] += t_stop[0] - t_end
+        elif status[i] == "down":
+            down[i] -= max(0.0, down_until[i] - t_stop[0])  # it was down only until the stop
+        if status[i] != "done":
+            stopped.append(i)
+        status[i] = "done"
+        end_time[i] = t_stop[0]
+        joining.pop(i, None)
+
     while heap:
         now, _, kind, i, k = heapq.heappop(heap)
+        if t_stop and now > t_stop[0] + 1e-12:
+            if status[i] != "done":
+                stop(i)
+            continue
         if kind == "step":
             if status[i] != "active":
                 continue
@@ -294,11 +328,12 @@ def build_timeline(
                 dsts = tuple(j for j in range(n) if j != i and status[j] == "active")
                 sent[(i, spec.fragment, k)] = dsts
                 ops.append(SendOp(i, mid, spec.fragment, k, dsts, nb))
+                trs = topo.multicast(nb, i, dsts, now)
                 for j in (i,) + dsts:
                     if j == i:
                         d = Delivery(mid, i, i, k, spec.fragment, 0, tokens, now, now)
                     else:
-                        tr = topo.transfer(nb, i, j, now)
+                        tr = trs[j]
                         d = Delivery(mid, i, j, k, spec.fragment, nb, tokens, now, now + tr.duration_s,
                                      tr.stalled, tr.retries)
                     deliveries.append(d)
@@ -321,6 +356,7 @@ def build_timeline(
             crash_info[i] = (t_c, k)
             t_up = now + down_steps * step_times[i]
             down[i] += t_up - now
+            down_until[i] = t_up
             heapq.heappush(heap, (t_up, next(seq), "up", i, k))
             recheck_parked(now)
         elif kind == "up":
@@ -333,6 +369,9 @@ def build_timeline(
             _, t_end, t_cursor = parked[i]
             run_applies(i, k, t_end, t_cursor, now)
 
+    if t_stop:
+        for i in list(parked) + [j for j in range(n) if status[j] in ("down", "joining")]:
+            stop(i)
     if parked:
         raise RuntimeError(f"timeline deadlock: islands {sorted(parked)} still waiting")
     # Deliveries nobody will ever apply (e.g. to an island that finished): drop at the end.
@@ -344,4 +383,5 @@ def build_timeline(
     for t, tk in token_events:
         acc += tk
         cum.append((t, acc))
-    return Timeline(ops, deliveries, step_ends, end_time, blocked, down, consumed, dropped, cum)
+    return Timeline(ops, deliveries, step_ends, end_time, blocked, down, consumed, dropped, cum, consumed_t,
+                    t_stop[0] if t_stop else None, sorted(set(stopped)))

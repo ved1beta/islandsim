@@ -35,6 +35,7 @@ class DropLate(MergePolicy):
         if deadline_s < 0:
             raise ValueError("deadline_s must be >= 0")
         self.deadline_s = float(deadline_s)
+        self.waits_for_all = math.isinf(self.deadline_s)
 
     def decide(self, ctx):
         r = _deadline_round(ctx, self.deadline_s)

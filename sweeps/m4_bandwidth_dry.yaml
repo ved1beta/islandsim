@@ -1,0 +1,11 @@
+# M4 context: communication-blocked fraction of DiLoCo vs Streaming DiLoCo (150M, 2 x 4 GPUs,
+# 150 ms RTT) as the link gets slower. Timeline only.
+name: m4_bandwidth_dry
+dry_run: true
+grid:
+  links.default.bandwidth_gbps: [25, 10, 2.5, 1, 0.25]
+runs:
+  - {scenario: scenarios/diloco_2islands_25gbps_150ms.yaml, name: diloco}
+  - {scenario: scenarios/streaming_diloco_2islands_25gbps.yaml, name: streaming}
+  - {scenario: scenarios/streaming_diloco_2islands_25gbps.yaml, name: streaming_int4,
+     overrides: [compressor.name=intk, compressor.params.bits=4]}

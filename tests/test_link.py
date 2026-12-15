@@ -94,3 +94,30 @@ def test_star_is_slower_than_mesh():
     mesh = Topology("mesh", 4, LinkModel(links, 4, 0)).transfer(10_000_000, 1, 2, 0.0).duration_s
     star = Topology("star", 4, LinkModel(links, 4, 0)).transfer(10_000_000, 1, 2, 0.0).duration_s
     assert star == pytest.approx(2 * mesh)
+
+
+def test_multicast_traffic_matches_collectives():
+    """Per round (every island sends once), ring and star carry the traffic of one all-reduce /
+    one reduce-and-broadcast, not n-1 times that."""
+    n, nb = 4, 4_000_000
+    for kind, per_link in [("ring", 2 * (n - 1) / n * nb), ("star", None)]:
+        lm = LinkModel({"default": {"bandwidth_gbps": 1}}, n, 0)
+        topo = Topology(kind, n, lm)
+        for s in range(n):
+            out = topo.multicast(nb, s, tuple(d for d in range(n) if d != s), 0.0)
+            assert sorted(out) == [d for d in range(n) if d != s]
+        used = {k: st.bytes for k, st in lm.state.items() if st.bytes}
+        if kind == "ring":
+            assert set(used) == {(i, (i + 1) % n) for i in range(n)}
+            assert all(v == pytest.approx(per_link) for v in used.values())
+        else:  # every non-hub island uploads nb once; each downlink carries one full payload in total
+            for s in (1, 2, 3):
+                assert used[(s, 0)] == nb
+            for d in (1, 2, 3):
+                assert used[(0, d)] == pytest.approx(nb, rel=1e-6)
+
+
+def test_mesh_multicast_is_independent_unicasts():
+    lm = LinkModel({"default": {"bandwidth_gbps": 0.008, "rtt_ms": 0}}, 3, 0)
+    out = Topology("mesh", 3, lm).multicast(1_000_000, 0, (1, 2), 0.0)
+    assert out[1].duration_s == pytest.approx(1.0) and out[2].duration_s == pytest.approx(1.0)

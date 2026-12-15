@@ -1,0 +1,17 @@
+{
+  "git": "1033b2e71dbc9d1504c8286628686b67c963664c-dirty",
+  "torch": "2.15.0",
+  "python": "3.12.13",
+  "host": "Vedants-MacBook-Pro.local",
+  "cuda": null,
+  "deviations": [],
+  "n_params": 148261632,
+  "vocab_size": 32000,
+  "sim_step_times_s": [
+    0.14736816453112234,
+    0.14736816453112234,
+    0.14736816453112234,
+    0.14736816453112234
+  ],
+  "dry_run": true
+}

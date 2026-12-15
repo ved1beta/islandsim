@@ -1,0 +1,24 @@
+# M2: DiLoCo, 4 islands x 2 GPUs, H=50, ideal links (infinite bandwidth, zero latency).
+# Equal global batch (512 seqs = 128 per island) and equal tokens to ddp_baseline.yaml.
+name: diloco_4islands_ideal
+model: {size: 150M, max_seq_len: 1024}
+data: {kind: shards, path: /data/fineweb_edu_3B}
+train:
+  seed: 0
+  total_tokens: 2988441600      # 5700 steps; each island gets 1/4 of the windows, none repeated
+  seq_len: 1024
+  global_batch_seqs: 512
+  micro_batch_seqs: 32
+  warmup_steps: 1000
+  eval_interval: 500            # multiple of H: eval sees the just-synced global model
+  eval_seqs: 1024
+  compile: true
+islands:
+  - {gpus: [0, 1]}
+  - {gpus: [2, 3]}
+  - {gpus: [4, 5]}
+  - {gpus: [6, 7]}
+links: {default: {}}            # ideal
+algorithm: {name: diloco, params: {H: 50, outer_lr: 0.7, outer_momentum: 0.9}}
+compressor: {name: identity}
+merge_policy: {name: sync_wait}

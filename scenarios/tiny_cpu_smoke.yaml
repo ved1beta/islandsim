@@ -1,0 +1,21 @@
+# Required smoke test: tiny model, 2 islands, DiLoCo H=10, synthetic data, CPU, < 5 min.
+name: tiny_cpu_smoke
+model: {size: tiny, max_seq_len: 128}
+data: {kind: synthetic, vocab_size: 512, synthetic_tokens: 2000000}
+train:
+  seed: 0
+  total_tokens: 819200          # 200 steps x 32 seqs x 128 tokens
+  seq_len: 128
+  global_batch_seqs: 32         # 16 per island
+  micro_batch_seqs: 16
+  lr: 1.0e-3
+  warmup_steps: 20
+  eval_interval: 50
+  eval_seqs: 64
+  device: cpu
+islands:
+  - {gpus: [0]}
+  - {gpus: [1]}
+algorithm: {name: diloco, params: {H: 10}}
+compressor: {name: identity}
+merge_policy: {name: sync_wait}

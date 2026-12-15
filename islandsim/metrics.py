@@ -49,6 +49,20 @@ class RunLogger:
             (self.dir / "config.resolved.yaml").write_text(yaml.safe_dump(scenario.model_dump(mode="json"), sort_keys=False))
             self._f = open(self.dir / "metrics.jsonl", "a", buffering=1)
 
+    @classmethod
+    def attach(cls, out_root: str | Path, run_name: str, filename: str) -> "RunLogger":
+        """Secondary writer (e.g. another island's leader) appending to its own file in an existing run dir."""
+        self = cls.__new__(cls)
+        self.enabled, self.t0, self.dir, self.deviations = True, time.time(), Path(out_root) / run_name, []
+        self._f = open(self.dir / filename, "a", buffering=1)
+        return self
+
+    def write_jsonl(self, name: str, rows: list[dict]) -> None:
+        if self.enabled:
+            with open(self.dir / name, "w") as f:
+                for r in rows:
+                    f.write(json.dumps(r) + "\n")
+
     def note_deviation(self, msg: str) -> None:
         """Record a departure from the reference recipe; also printed so it is never silent."""
         self.deviations.append(msg)

@@ -79,3 +79,12 @@ def run_single(scenario: Scenario, out_root: str = "runs", run_name: str | None 
     logger.close()
     final["run_dir"] = str(logger.dir) if log else None
     return final
+
+
+def run(scenario: Scenario, out_root: str = "runs", run_name: str | None = None, log: bool = True) -> dict:
+    """Dispatch: ``single`` uses the minimal M1 loop; everything else uses timeline + executor."""
+    if scenario.algorithm.name == "single":
+        return run_single(scenario, out_root, run_name, log)
+    from islandsim.executor import run_multi
+
+    return run_multi(scenario, out_root, run_name, log)

@@ -30,10 +30,11 @@ def main(argv: list[str] | None = None) -> None:
         if rest:
             ap.error(f"unrecognized arguments: {rest}")
         from islandsim.config.schema import load_scenario
-        from islandsim.runner import run_single
+        from islandsim.runner import run
 
-        final = run_single(load_scenario(args.scenario, args.override), args.out, args.name)
-        print(json.dumps(final, indent=2))
+        final = run(load_scenario(args.scenario, args.override), args.out, args.name)
+        if final.get("run_dir") or "WORLD_SIZE" not in __import__("os").environ:
+            print(json.dumps({k: v for k, v in final.items() if not k.startswith("_")}, indent=2))
     else:
         sys.exit(f"`islandsim {args.cmd}` is not implemented yet (milestone M3)")
 

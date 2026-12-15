@@ -3,6 +3,7 @@
     export MODAL_IMAGE_BUILDER_VERSION=2025.06   # this workspace's default (2024.10) is rejected
     modal run --detach modal_app.py::prep --train-tokens 3000000000
     modal run --detach modal_app.py::train --scenario scenarios/m1_150m_1gpu.yaml --name m1_150m_1gpu
+    modal run --detach modal_app.py::train_multi --scenario scenarios/ddp_baseline.yaml --name ddp_s0
     modal volume get islandsim-runs <run_name> runs/        # copy results back
 
 Always use --detach: without it, a local network blip or laptop sleep cancels the GPU run
@@ -55,6 +56,20 @@ def train_remote(scenario: str, overrides: list[str], name: str | None) -> dict:
         runs_vol.commit()
 
 
+@app.function(gpu="H100:8", timeout=60 * 60, volumes={"/data": data_vol, "/runs": runs_vol})
+def train_multi_remote(scenario: str, overrides: list[str], name: str, nproc: int) -> None:
+    import sys
+
+    cmd = [sys.executable, "-m", "torch.distributed.run", "--nproc_per_node", str(nproc), "-m", "islandsim.cli",
+           "run", f"/root/{scenario}", "--out", "/runs", "--name", name]
+    for o in overrides:
+        cmd += ["-o", o]
+    try:
+        subprocess.run(cmd, check=True, cwd="/root")
+    finally:
+        runs_vol.commit()
+
+
 @app.local_entrypoint()
 def prep(train_tokens: int = 3_000_000_000, out: str = "/data/fineweb_edu_3B", val_docs: int = 2000):
     prep_remote.remote(out, train_tokens, val_docs)
@@ -63,3 +78,8 @@ def prep(train_tokens: int = 3_000_000_000, out: str = "/data/fineweb_edu_3B", v
 @app.local_entrypoint()
 def train(scenario: str, overrides: str = "", name: str = ""):
     print(train_remote.remote(scenario, [o for o in overrides.split(",") if o], name or None))
+
+
+@app.local_entrypoint()
+def train_multi(scenario: str, name: str, overrides: str = "", nproc: int = 8):
+    train_multi_remote.remote(scenario, [o for o in overrides.split(",") if o], name, nproc)

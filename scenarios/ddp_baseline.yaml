@@ -1,0 +1,18 @@
+# M2 baseline: 150M, one island of 8 GPUs, plain data parallel. Same global batch and tokens as
+# diloco_4islands_ideal.yaml. Run: torchrun --nproc_per_node 8 -m islandsim.cli run scenarios/ddp_baseline.yaml
+name: ddp_baseline
+model: {size: 150M, max_seq_len: 1024}
+data: {kind: shards, path: /data/fineweb_edu_3B}
+train:
+  seed: 0
+  total_tokens: 2988441600      # 5700 steps x 512 x 1024: just under 1 epoch of the 3B-token prep (no repeats)
+  seq_len: 1024
+  global_batch_seqs: 512        # OpenDiLoCo's 150M batch, here counted over ALL GPUs
+  micro_batch_seqs: 32
+  warmup_steps: 1000
+  eval_interval: 500
+  eval_seqs: 1024
+  compile: true
+islands:
+  - {gpus: [0, 1, 2, 3, 4, 5, 6, 7]}
+algorithm: {name: ddp}

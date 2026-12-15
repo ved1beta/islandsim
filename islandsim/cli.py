@@ -18,11 +18,15 @@ def main(argv: list[str] | None = None) -> None:
     r.add_argument("-o", "--override", action="append", default=[], help="dotted override, e.g. train.seed=1")
 
     sub.add_parser("prep-data", help="tokenize a dataset into shards (see islandsim.data.prep)", add_help=False)
-    sub.add_parser("report", help="(M3) plots and summary table for run directories")
+    sub.add_parser("report", help="plots and summary table for run directories", add_help=False)
     sub.add_parser("sweep", help="(M3) run a sweep file")
 
     args, rest = ap.parse_known_args(argv)
-    if args.cmd == "prep-data":
+    if args.cmd == "report":
+        from islandsim.report import main as report_main
+
+        report_main(rest)
+    elif args.cmd == "prep-data":
         from islandsim.data.prep import main as prep_main
 
         prep_main(rest)

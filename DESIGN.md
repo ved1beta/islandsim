@@ -1,7 +1,7 @@
 # islandsim design
 
-Status: M0 approved and M1 built. Sections marked *(planned)* describe M2–M5 as agreed in
-M0; the code for them does not exist yet.
+Status: M2 built (timeline, executor, DDP, DiLoCo, compressors, sync_wait). Sections marked
+*(planned)* describe M3–M5.
 
 ## 1. Core idea: what the model sees vs how long it took
 
@@ -11,7 +11,7 @@ sampled from a seeded link model. Neither depends on tensor values, so the whole
 schedule is a pure function of (scenario, seed). That is what makes runs bit-identical while
 islands still train in parallel.
 
-## 2. Two-phase event loop *(planned, M2–M3)*
+## 2. Two-phase event loop
 
 **Phase A: timeline builder (`timeline.py`, pure Python, no torch).**
 Input: scenario + seed. Output: an ordered list of events, identical on every rank:
@@ -44,6 +44,25 @@ CRASH(island, t) / REJOIN(island, t, pull_from)
   timeline. No `torchrun` is needed.
 
 **Real mode (M5).** Same timeline, but SEND/ARRIVE times are measured from real TCP transfers.
+
+**Implementation notes (M2).**
+- Each island registers the apply point only for the rounds it sends itself. Schedules are
+  step-based and shared by all islands, so every island registers the same rounds and no
+  round is registered twice.
+- `MergePolicy.decide` is tensor-free and returns either `Include(msg_ids, weights,
+  resume_time)` or `Wait(until)`. `MergePolicy.combine` aggregates the decoded tensors (a
+  weighted sum by default). **Deviation from the spec:** `combine` returns the aggregated
+  pseudo-gradient, not new global params, because the outer optimizer belongs to the algorithm.
+- Wire format: one flat uint8 tensor per message. Each island applies the *decoded* version of
+  its own message too, so all islands compute identical global params under symmetric
+  delivery.
+- Stochastic rounding draws from a generator seeded by (seed, msg_id), so it is deterministic.
+- Verified: a 2-process `torchrun` run (gloo, CPU) matches the single-process run **bit for
+  bit**, both uncompressed and with int-4 (`tests/test_diloco.py`).
+- Real-time cost of the v0 gloo transport: at 150M with 4 islands (811 GB moved over loopback
+  per run), DiLoCo took 19.7 min of real time against DDP's 14.3 min. That is roughly 28%
+  overhead in dollars, but simulated time and results are unaffected. Moving payloads with
+  NCCL between leaders is the obvious fix if this starts to matter.
 
 ## 3. Global state and topology *(planned)*
 
@@ -128,7 +147,19 @@ projections scaled by 1/√(2L). These presets are our own; they don't match
 - CUDA bf16 runs are deterministic on the same hardware and software, but not across GPU
   types.
 
-## 9. Known limitations
+## 9. Compression findings
+
+- **Error feedback is only safe with contractive compressors.** Stochastic rounding is
+  unbiased, but at ≤ 2 bits with an absmax scale its error is larger than the signal, so the
+  EF residual grows:
+  - 2-bit stochastic: residual RMS about 5.6× the input after 200 steps;
+  - 1-bit stochastic: diverges geometrically.
+- Nearest rounding, and stochastic rounding at ≥ 4 bits, stay bounded.
+- So 1-bit is implemented as scaled sign (sign(x)·mean|x| per block), the standard
+  EF-signSGD compressor, and 2-bit stochastic + EF raises a warning.
+- This is a design constraint for Direction 2, not just an implementation detail.
+
+## 10. Known limitations
 
 - The link model is an analytic TCP abstraction. It does not model slow start, congestion
   collapse, or correlated loss across streams; M5 validates it against real transfers.

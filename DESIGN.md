@@ -214,7 +214,7 @@ projections scaled by 1/√(2L). These presets are our own; they don't match
   it immediately (perfect failure detection).
 - After `down_steps` × its step time it is up again and waits for a **donor**: the first active
   island to finish a step with no round in flight. The donor's state crosses the direct
-  donor→joiner link (4 bytes × (2N outer + 2N AdamW + 1)), about 3 GB for 150M. The joiner
+  donor→joiner link (4 bytes × (2N outer + 2N AdamW + 1)), 2.4 GB for 150M. The joiner
   resumes at the donor's step count; steps it skipped are never trained.
 - `slow`: a speed multiplier over a step range.
 - The eval island is the first island without crash faults.

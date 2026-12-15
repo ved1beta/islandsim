@@ -1,0 +1,87 @@
+name: diloco_4islands_straggler
+description: ''
+model:
+  size: tiny
+  d_model: null
+  n_layers: null
+  n_heads: null
+  ffn_dim: null
+  max_seq_len: 128
+  rope_theta: 10000.0
+  tie_embeddings: false
+  init_std: 0.02
+data:
+  kind: synthetic
+  path: null
+  vocab_size: 512
+  synthetic_tokens: 2000000
+  synthetic_branching: 4
+train:
+  seed: 0
+  total_tokens: 819200
+  seq_len: 128
+  global_batch_seqs: 32
+  micro_batch_seqs: 8
+  lr: 0.001
+  weight_decay: 0.1
+  betas:
+  - 0.9
+  - 0.95
+  warmup_steps: 20
+  min_lr_ratio: 0.0
+  grad_clip: 1.0
+  precision: auto
+  device: cpu
+  compile: false
+  eval_interval: 50
+  eval_seqs: 64
+  log_interval: 10
+timing:
+  peak_tflops: 989.0
+  mfu: 0.4
+  step_time_s: 0.147
+islands:
+- gpus:
+  - 0
+  - 1
+  speed: 1.0
+  faults: []
+- gpus:
+  - 2
+  - 3
+  speed: 1.0
+  faults: []
+- gpus:
+  - 4
+  - 5
+  speed: 1.0
+  faults: []
+- gpus:
+  - 6
+  - 7
+  speed: 0.4
+  faults: []
+links:
+  default:
+    bandwidth_gbps: 10
+    rtt_ms: 50
+    jitter:
+      dist: lognormal
+      median_ms: 2
+      sigma: 0.5
+topology: mesh
+topology_hub: 0
+mode: virtual
+real_port_base: 29700
+algorithm:
+  name: diloco
+  params:
+    H: 50
+    outer_lr: 0.7
+    outer_momentum: 0.9
+compressor:
+  name: identity
+  params: {}
+merge_policy:
+  name: sync_wait
+  params: {}

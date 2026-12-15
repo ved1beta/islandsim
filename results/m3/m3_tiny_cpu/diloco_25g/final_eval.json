@@ -1,0 +1,60 @@
+{
+  "eval_loss": 1.1351735591888428,
+  "eval_bpb": null,
+  "steps": 200,
+  "sim_time_s": 29.74209096439643,
+  "tokens": 819200,
+  "tokens_per_sim_s": 27543.456880037298,
+  "comm_blocked_frac": 0.01149064798649386,
+  "blocked_s_per_island": [
+    0.341413041134194,
+    0.3420909643965544
+  ],
+  "down_s_per_island": [
+    0.0,
+    0.0
+  ],
+  "bytes_sent": 214048768,
+  "n_messages": 8,
+  "n_sends": 8,
+  "bytes_per_send": 26756096.0,
+  "late_or_dropped": 0,
+  "dropped_by_reason": {},
+  "staleness_mean": 0.0,
+  "staleness_max": 0,
+  "staleness_s_mean": 0.08543800069134355,
+  "staleness_s_max": 0.087615275159731,
+  "stopped_islands": [],
+  "steps_per_island": [
+    200,
+    200
+  ],
+  "transfer_s_p50": 0.08527845791183708,
+  "transfer_s_p95": 0.087615275159731,
+  "transfer_s_max": 0.087615275159731,
+  "stalled_messages": 0,
+  "link_utilization": {
+    "0>1": {
+      "bytes": 107024384,
+      "busy_s": 0.03424780288,
+      "utilization": 0.0011514927757095912
+    },
+    "1>0": {
+      "bytes": 107024384,
+      "busy_s": 0.03424780288,
+      "utilization": 0.0011514927757095912
+    }
+  },
+  "ddp_ideal_sim_time_s": 29.4,
+  "goodput_vs_ddp_ideal": 0.9884980862708698,
+  "ddp_over_wan_sim_time_s": 61.16271383445346,
+  "speedup_vs_ddp_over_wan": 2.056436244098303,
+  "faults": {
+    "crashes": 0,
+    "rejoins": 0,
+    "lost_steps": 0,
+    "recovery": []
+  },
+  "real_time_s": 52.47147178649902,
+  "entropy_floor_nats": 1.092158801487137
+}

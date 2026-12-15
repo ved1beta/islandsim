@@ -1,0 +1,120 @@
+{
+  "eval_loss": 1.246570810675621,
+  "eval_bpb": null,
+  "steps": 200,
+  "sim_time_s": 37.39999999999986,
+  "tokens": 717824,
+  "tokens_per_sim_s": 19193.15508021398,
+  "comm_blocked_frac": 0.1604278074866316,
+  "blocked_s_per_island": [
+    7.999999999999999,
+    7.999999999999999,
+    7.999999999999999,
+    0.0
+  ],
+  "down_s_per_island": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "bytes_sent": 1123756032,
+  "n_messages": 42,
+  "n_sends": 14,
+  "bytes_per_send": 80268288.0,
+  "late_or_dropped": 6,
+  "dropped_by_reason": {
+    "unconsumed": 6
+  },
+  "staleness_mean": 12.5,
+  "staleness_max": 100,
+  "staleness_s_mean": 4.004166666666654,
+  "staleness_s_max": 20.049999999999972,
+  "stopped_islands": [
+    3
+  ],
+  "steps_per_island": [
+    200,
+    200,
+    200,
+    101
+  ],
+  "transfer_s_p50": 0.04847689222818019,
+  "transfer_s_p95": 0.05202929542272372,
+  "transfer_s_max": 0.05497041279784387,
+  "stalled_messages": 0,
+  "link_utilization": {
+    "0>1": {
+      "bytes": 107024384,
+      "busy_s": 0.0856195072,
+      "utilization": 0.002289291636363645
+    },
+    "0>2": {
+      "bytes": 107024384,
+      "busy_s": 0.0856195072,
+      "utilization": 0.002289291636363645
+    },
+    "0>3": {
+      "bytes": 107024384,
+      "busy_s": 0.0856195072,
+      "utilization": 0.002289291636363645
+    },
+    "1>0": {
+      "bytes": 107024384,
+      "busy_s": 0.0856195072,
+      "utilization": 0.002289291636363645
+    },
+    "1>2": {
+      "bytes": 107024384,
+      "busy_s": 0.0856195072,
+      "utilization": 0.002289291636363645
+    },
+    "1>3": {
+      "bytes": 107024384,
+      "busy_s": 0.0856195072,
+      "utilization": 0.002289291636363645
+    },
+    "2>0": {
+      "bytes": 107024384,
+      "busy_s": 0.0856195072,
+      "utilization": 0.002289291636363645
+    },
+    "2>1": {
+      "bytes": 107024384,
+      "busy_s": 0.0856195072,
+      "utilization": 0.002289291636363645
+    },
+    "2>3": {
+      "bytes": 107024384,
+      "busy_s": 0.0856195072,
+      "utilization": 0.002289291636363645
+    },
+    "3>0": {
+      "bytes": 53512192,
+      "busy_s": 0.0428097536,
+      "utilization": 0.0011446458181818225
+    },
+    "3>1": {
+      "bytes": 53512192,
+      "busy_s": 0.0428097536,
+      "utilization": 0.0011446458181818225
+    },
+    "3>2": {
+      "bytes": 53512192,
+      "busy_s": 0.0428097536,
+      "utilization": 0.0011446458181818225
+    }
+  },
+  "ddp_ideal_sim_time_s": 29.4,
+  "goodput_vs_ddp_ideal": 0.786096256684495,
+  "ddp_over_wan_sim_time_s": 65.33028780736039,
+  "speedup_vs_ddp_over_wan": 1.7467991392342417,
+  "faults": {
+    "crashes": 0,
+    "rejoins": 0,
+    "lost_steps": 0,
+    "recovery": []
+  },
+  "real_time_s": 44.758951902389526,
+  "entropy_floor_nats": 1.092158801487137
+}

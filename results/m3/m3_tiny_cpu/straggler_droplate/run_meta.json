@@ -1,0 +1,30 @@
+{
+  "git": "9b54f5668aea551b3158b9922d12a0e0295cc287-dirty",
+  "torch": "2.15.0",
+  "python": "3.12.13",
+  "host": "Vedants-MacBook-Pro.local",
+  "cuda": null,
+  "deviations": [],
+  "n_params": 6689024,
+  "device": "cpu",
+  "world": 1,
+  "n_islands": 4,
+  "total_steps": 200,
+  "sim_step_times_s": [
+    0.147,
+    0.147,
+    0.147,
+    0.36749999999999994
+  ],
+  "frag_numel": [
+    6689024
+  ],
+  "payload_nbytes": [
+    26756096
+  ],
+  "timeline_build_s": 0.0013229846954345703,
+  "n_ops": 1442,
+  "entropy_floor_nats": 1.092158801487137,
+  "eval_island": 0,
+  "mode": "virtual"
+}

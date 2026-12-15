@@ -1,0 +1,320 @@
+[
+  {
+    "name": "1G_20ms_10MB",
+    "nbytes": 10000000,
+    "count": 8,
+    "model_mean_s": 0.09000000000008469,
+    "measured_mean_s": 0.09144460933748633,
+    "ratio_mean": 1.0160512148600014,
+    "ratio_min": 1.007435186249603,
+    "ratio_max": 1.0215060164531073,
+    "all_within_20pct": true,
+    "rows": [
+      {
+        "model_s": 0.09,
+        "measured_s": 0.09193554148077965,
+        "stalled": false
+      },
+      {
+        "model_s": 0.09000000000003183,
+        "measured_s": 0.09144150000065565,
+        "stalled": false
+      },
+      {
+        "model_s": 0.08999999999991815,
+        "measured_s": 0.09066916676238179,
+        "stalled": false
+      },
+      {
+        "model_s": 0.09000000000014552,
+        "measured_s": 0.09118958283215761,
+        "stalled": false
+      },
+      {
+        "model_s": 0.09000000000014552,
+        "measured_s": 0.09130629152059555,
+        "stalled": false
+      },
+      {
+        "model_s": 0.09000000000014552,
+        "measured_s": 0.09168845880776644,
+        "stalled": false
+      },
+      {
+        "model_s": 0.09000000000014552,
+        "measured_s": 0.09169241692870855,
+        "stalled": false
+      },
+      {
+        "model_s": 0.09000000000014552,
+        "measured_s": 0.09163391636684537,
+        "stalled": false
+      }
+    ]
+  },
+  {
+    "name": "100M_150ms_5MB_jitter",
+    "nbytes": 5000000,
+    "count": 8,
+    "model_mean_s": 0.49063273113857586,
+    "measured_mean_s": 0.49173618445638567,
+    "ratio_mean": 1.0022451669232215,
+    "ratio_min": 1.0017105570680556,
+    "ratio_max": 1.0028599548991146,
+    "all_within_20pct": true,
+    "rows": [
+      {
+        "model_s": 0.48415695881340615,
+        "measured_s": 0.48554162587970495,
+        "stalled": false
+      },
+      {
+        "model_s": 0.47919101415311616,
+        "measured_s": 0.48010055627673864,
+        "stalled": false
+      },
+      {
+        "model_s": 0.47849599488949934,
+        "measured_s": 0.47956216195598245,
+        "stalled": false
+      },
+      {
+        "model_s": 0.47859607630471146,
+        "measured_s": 0.47954399324953556,
+        "stalled": false
+      },
+      {
+        "model_s": 0.47713104569675124,
+        "measured_s": 0.47832792019471526,
+        "stalled": false
+      },
+      {
+        "model_s": 0.4803257959074472,
+        "measured_s": 0.48114742059260607,
+        "stalled": false
+      },
+      {
+        "model_s": 0.5077350711417239,
+        "measured_s": 0.5089397802948952,
+        "stalled": false
+      },
+      {
+        "model_s": 0.5394298922019516,
+        "measured_s": 0.5407260172069073,
+        "stalled": false
+      }
+    ]
+  },
+  {
+    "name": "5G_50ms_100MB",
+    "nbytes": 100000000,
+    "count": 8,
+    "model_mean_s": 0.18499999999981015,
+    "measured_mean_s": 0.19607864058343694,
+    "ratio_mean": 1.0598845436953364,
+    "ratio_min": 1.0448211652997283,
+    "ratio_max": 1.0912180173440555,
+    "all_within_20pct": true,
+    "rows": [
+      {
+        "model_s": 0.185,
+        "measured_s": 0.1974977501668036,
+        "stalled": false
+      },
+      {
+        "model_s": 0.18499999999994543,
+        "measured_s": 0.20187533320859075,
+        "stalled": false
+      },
+      {
+        "model_s": 0.1850000000001728,
+        "measured_s": 0.1932919155806303,
+        "stalled": false
+      },
+      {
+        "model_s": 0.18499999999994543,
+        "measured_s": 0.19481079187244177,
+        "stalled": false
+      },
+      {
+        "model_s": 0.18499999999994543,
+        "measured_s": 0.1971624167636037,
+        "stalled": false
+      },
+      {
+        "model_s": 0.18499999999949068,
+        "measured_s": 0.1941900411620736,
+        "stalled": false
+      },
+      {
+        "model_s": 0.18499999999949068,
+        "measured_s": 0.19377816701307893,
+        "stalled": false
+      },
+      {
+        "model_s": 0.18499999999949068,
+        "measured_s": 0.19602270890027285,
+        "stalled": false
+      }
+    ]
+  },
+  {
+    "name": "500M_80ms_loss1e-5_x4_20MB",
+    "nbytes": 20000000,
+    "count": 8,
+    "model_mean_s": 0.9063774411418433,
+    "measured_mean_s": 0.9096804687287658,
+    "ratio_mean": 1.0036442076302796,
+    "ratio_min": 1.0021693221126189,
+    "ratio_max": 1.00682738101124,
+    "all_within_20pct": true,
+    "rows": [
+      {
+        "model_s": 0.9063774411420218,
+        "measured_s": 0.9125656252726912,
+        "stalled": false
+      },
+      {
+        "model_s": 0.9063774411420127,
+        "measured_s": 0.9119041669182479,
+        "stalled": false
+      },
+      {
+        "model_s": 0.9063774411420127,
+        "measured_s": 0.9085110002197325,
+        "stalled": false
+      },
+      {
+        "model_s": 0.9063774411420127,
+        "measured_s": 0.9083928330801427,
+        "stalled": false
+      },
+      {
+        "model_s": 0.9063774411420127,
+        "measured_s": 0.9083436657674611,
+        "stalled": false
+      },
+      {
+        "model_s": 0.9063774411415579,
+        "measured_s": 0.909145874902606,
+        "stalled": false
+      },
+      {
+        "model_s": 0.9063774411415579,
+        "measured_s": 0.9093187083490193,
+        "stalled": false
+      },
+      {
+        "model_s": 0.9063774411415579,
+        "measured_s": 0.909261875320226,
+        "stalled": false
+      }
+    ]
+  },
+  {
+    "name": "1G_30ms_stall50%_1MB",
+    "nbytes": 1000000,
+    "count": 8,
+    "model_mean_s": 0.22174999999998624,
+    "measured_mean_s": 0.22337583353510126,
+    "ratio_mean": 1.017578542966124,
+    "ratio_min": 1.0019080026267233,
+    "ratio_max": 1.0340887364798887,
+    "all_within_20pct": true,
+    "rows": [
+      {
+        "model_s": 0.553,
+        "measured_s": 0.5540551254525781,
+        "stalled": true
+      },
+      {
+        "model_s": 0.023000000000024556,
+        "measured_s": 0.023784040939062834,
+        "stalled": false
+      },
+      {
+        "model_s": 0.023000000000138243,
+        "measured_s": 0.023511416278779507,
+        "stalled": false
+      },
+      {
+        "model_s": 0.022999999999683496,
+        "measured_s": 0.02348800003528595,
+        "stalled": false
+      },
+      {
+        "model_s": 0.5529999999998836,
+        "measured_s": 0.5566384592093527,
+        "stalled": true
+      },
+      {
+        "model_s": 0.023000000000138243,
+        "measured_s": 0.023508625105023384,
+        "stalled": false
+      },
+      {
+        "model_s": 0.5529999999998836,
+        "measured_s": 0.5585027090273798,
+        "stalled": true
+      },
+      {
+        "model_s": 0.023000000000138243,
+        "measured_s": 0.023518292233347893,
+        "stalled": false
+      }
+    ]
+  },
+  {
+    "name": "25G_150ms_200MB",
+    "nbytes": 200000000,
+    "count": 8,
+    "model_mean_s": 0.13899999999998033,
+    "measured_mean_s": 0.1461651044082828,
+    "ratio_mean": 1.0515475137287995,
+    "ratio_min": 1.0330785407588448,
+    "ratio_max": 1.0847233255935735,
+    "all_within_20pct": true,
+    "rows": [
+      {
+        "model_s": 0.139,
+        "measured_s": 0.1507745422422886,
+        "stalled": false
+      },
+      {
+        "model_s": 0.13900000000001,
+        "measured_s": 0.15077654225751758,
+        "stalled": false
+      },
+      {
+        "model_s": 0.1390000000001237,
+        "measured_s": 0.14359791716560721,
+        "stalled": false
+      },
+      {
+        "model_s": 0.13899999999966894,
+        "measured_s": 0.14432954229414463,
+        "stalled": false
+      },
+      {
+        "model_s": 0.13899999999966894,
+        "measured_s": 0.14474595803767443,
+        "stalled": false
+      },
+      {
+        "model_s": 0.1390000000001237,
+        "measured_s": 0.14535949984565377,
+        "stalled": false
+      },
+      {
+        "model_s": 0.1390000000001237,
+        "measured_s": 0.14555683312937617,
+        "stalled": false
+      },
+      {
+        "model_s": 0.1390000000001237,
+        "measured_s": 0.1441800002939999,
+        "stalled": false
+      }
+    ]
+  }
+]

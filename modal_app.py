@@ -1,10 +1,12 @@
 """Run islandsim on Modal. Volumes persist data and run directories between calls.
 
-    modal run modal_app.py::prep --train-tokens 3000000000
-    modal run modal_app.py::train --scenario scenarios/m1_150m_1gpu.yaml
+    export MODAL_IMAGE_BUILDER_VERSION=2025.06   # this workspace's default (2024.10) is rejected
+    modal run --detach modal_app.py::prep --train-tokens 3000000000
+    modal run --detach modal_app.py::train --scenario scenarios/m1_150m_1gpu.yaml --name m1_150m_1gpu
     modal volume get islandsim-runs <run_name> runs/        # copy results back
 
-Spend is capped by each function's timeout. H100 functions stop as soon as the run ends.
+Always use --detach: without it, a local network blip or laptop sleep cancels the GPU run
+(this killed the first 150M run at step 1500). Spend is capped by each function's timeout.
 """
 
 from __future__ import annotations

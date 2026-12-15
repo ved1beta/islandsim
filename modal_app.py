@@ -13,13 +13,18 @@ import subprocess
 
 import modal
 
-GIT = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip() or "unknown"
-DIRTY = bool(subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True).stdout.strip())
+def _git_version() -> str:
+    """Git hash of the local checkout. Only evaluated locally: containers re-import this file and have no git."""
+    if not modal.is_local():
+        return "container"
+    h = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip() or "unknown"
+    dirty = subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True).stdout.strip()
+    return h + ("-dirty" if dirty else "")
 
 image = (
     modal.Image.debian_slim(python_version="3.12")
     .pip_install("torch>=2.6", "numpy", "pydantic>=2", "pyyaml", "transformers", "huggingface_hub", "pyarrow")
-    .env({"ISLANDSIM_GIT": GIT + ("-dirty" if DIRTY else ""), "CUBLAS_WORKSPACE_CONFIG": ":4096:8",
+    .env({"ISLANDSIM_GIT": _git_version(), "CUBLAS_WORKSPACE_CONFIG": ":4096:8",
           "TOKENIZERS_PARALLELISM": "true"})
     .add_local_python_source("islandsim")
     .add_local_dir("scenarios", "/root/scenarios")

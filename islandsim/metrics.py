@@ -12,6 +12,7 @@ Each run writes a self-contained directory::
 from __future__ import annotations
 
 import json
+import os
 import platform
 import subprocess
 import time
@@ -25,6 +26,8 @@ from islandsim.config.schema import Scenario
 
 
 def git_hash() -> str:
+    if os.environ.get("ISLANDSIM_GIT"):  # set by modal_app.py, where the repo is not available
+        return os.environ["ISLANDSIM_GIT"]
     try:
         root = Path(__file__).resolve().parent.parent
         h = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True, check=True)

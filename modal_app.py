@@ -1,0 +1,58 @@
+"""Run islandsim on Modal. Volumes persist data and run directories between calls.
+
+    modal run modal_app.py::prep --train-tokens 3000000000
+    modal run modal_app.py::train --scenario scenarios/m1_150m_1gpu.yaml
+    modal volume get islandsim-runs <run_name> runs/        # copy results back
+
+Spend is capped by each function's timeout. H100 functions stop as soon as the run ends.
+"""
+
+from __future__ import annotations
+
+import subprocess
+
+import modal
+
+GIT = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip() or "unknown"
+DIRTY = bool(subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True).stdout.strip())
+
+image = (
+    modal.Image.debian_slim(python_version="3.12")
+    .pip_install("torch>=2.6", "numpy", "pydantic>=2", "pyyaml", "transformers", "huggingface_hub", "pyarrow")
+    .env({"ISLANDSIM_GIT": GIT + ("-dirty" if DIRTY else ""), "CUBLAS_WORKSPACE_CONFIG": ":4096:8",
+          "TOKENIZERS_PARALLELISM": "true"})
+    .add_local_python_source("islandsim")
+    .add_local_dir("scenarios", "/root/scenarios")
+)
+app = modal.App("islandsim", image=image)
+data_vol = modal.Volume.from_name("islandsim-data", create_if_missing=True)
+runs_vol = modal.Volume.from_name("islandsim-runs", create_if_missing=True)
+
+
+@app.function(cpu=8, memory=16384, timeout=2 * 3600, volumes={"/data": data_vol})
+def prep_remote(out: str, train_tokens: int, val_docs: int) -> None:
+    from islandsim.data.prep import main
+
+    main(["--out", out, "--train-tokens", str(train_tokens), "--val-docs", str(val_docs)])
+    data_vol.commit()
+
+
+@app.function(gpu="H100", timeout=90 * 60, volumes={"/data": data_vol, "/runs": runs_vol})
+def train_remote(scenario: str, overrides: list[str], name: str | None) -> dict:
+    from islandsim.config.schema import load_scenario
+    from islandsim.runner import run_single
+
+    try:
+        return run_single(load_scenario(f"/root/{scenario}", overrides), out_root="/runs", run_name=name)
+    finally:
+        runs_vol.commit()
+
+
+@app.local_entrypoint()
+def prep(train_tokens: int = 3_000_000_000, out: str = "/data/fineweb_edu_3B", val_docs: int = 2000):
+    prep_remote.remote(out, train_tokens, val_docs)
+
+
+@app.local_entrypoint()
+def train(scenario: str, overrides: str = "", name: str = ""):
+    print(train_remote.remote(scenario, [o for o in overrides.split(",") if o], name or None))

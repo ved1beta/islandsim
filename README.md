@@ -1,5 +1,7 @@
 # islandsim
 
+![islandsim overview](docs/overview.png)
+
 Simulate LLM training across **compute islands**: GPU clusters joined by slow, unreliable WAN
 links. Islands train for real (on one machine, or one GPU each under `torchrun`); communication
 *timing* comes from a seeded link model, so runs are cheap and bit-reproducible. See

@@ -41,3 +41,22 @@ v0 gloo transport moves 811 GB over loopback. This affects dollars only, not res
 
 Plots: `loss_vs_tokens.png`, `loss_vs_simtime.png`. Full table: `report.md`.
 Run dirs: `runs/{ddp_baseline,diloco_4islands_ideal}_s{0,1}` (git 53d7612).
+
+## Update: DDP learning-rate sweep (seed 0)
+
+| run | eval @ 2000 | eval @ 4500 | final (5700) |
+|---|---|---|---|
+| DDP lr 4e-4 (mean of 2 seeds) | 3.150 | 2.894 | 2.8686 |
+| DDP lr 8e-4 | 3.086 | 2.836 | **2.8085** |
+| DDP lr 1.6e-3 | 3.067 | **2.812** | (preempted at step 4,500) |
+| DiLoCo 4x2 lr 4e-4 (mean of 2 seeds) | 3.095 | 2.871 | 2.8466 |
+| DiLoCo 4x2 lr 8e-4 | **3.062** | - | (cancelled at step 2,000) |
+
+- With a tuned DDP learning rate, DDP beats DiLoCo at lr 4e-4: 2.8085 vs 2.8466 at the end, so
+  DiLoCo is **1.4% worse**. At step 4,500, DDP at 1.6e-3 is 2.0% better than DiLoCo, and DDP's
+  best lr may be higher still.
+- DiLoCo gains from a higher inner lr too: at step 2,000 its lr-8e-4 run matches DDP at 1.6e-3.
+  The fair gap needs both arms swept to the end; with the evidence so far it is somewhere
+  around 0–2% in DDP's favour, consistent with the DiLoCo scaling-laws paper.
+- The runs with lr ≠ 4e-4 ran on 4 GPUs (same global batch and math, different intra-island
+  rank count) because the workspace allows 10 GPUs at once.

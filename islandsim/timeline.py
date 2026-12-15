@@ -178,6 +178,7 @@ def build_timeline(
     closed: set[tuple[int, int, int]] = set()  # (island, frag, origin) rounds already applied
     sent: dict[tuple[int, int, int], tuple[int, ...]] = {}  # (src, frag, origin) -> dsts
     last_send_step: dict[tuple[int, int], int] = defaultdict(int)  # (island, frag) -> step of last send
+    last_origin = [0] * n  # latest origin step each island has sent
     status = ["active"] * n  # active | down | joining | done
     join_step = [0] * n
     cur_step = [0] * n  # steps completed
@@ -230,6 +231,10 @@ def build_timeline(
         """Island j is at a clean point (end of step k, nothing in flight): serve joiners."""
         if status[j] != "active" or pending[j]:
             return
+        if policy.waits_for_all and k < max([last_origin[a] for a in range(n) if status[a] == "active"], default=0):
+            # Another island already sent a later round without the joiner; joining before it would
+            # make the global copies diverge. Wait for a donor that has caught up.
+            return
         for i, t_up in sorted(joining.items()):
             if t_up > t:
                 continue
@@ -241,6 +246,7 @@ def build_timeline(
             del joining[i]
             status[i] = "active"
             join_step[i] = cur_step[i] = k
+            faults[i].discard_through(k)
             for f in [f for (isl, f) in last_send_step if isl == i]:
                 last_send_step[(i, f)] = k
             schedule_next(i, k, t_join)
@@ -323,7 +329,8 @@ def build_timeline(
                     continue
                 mid = next(msg_ids)
                 nb = nbytes(spec.fragment)
-                tokens = (k - last_send_step[(i, spec.fragment)]) * tokens_per_step[i]
+                tokens = (k - max(last_send_step[(i, spec.fragment)], join_step[i])) * tokens_per_step[i]
+                last_origin[i] = max(last_origin[i], k)
                 last_send_step[(i, spec.fragment)] = k
                 dsts = tuple(j for j in range(n) if j != i and status[j] == "active")
                 sent[(i, spec.fragment, k)] = dsts
@@ -345,13 +352,15 @@ def build_timeline(
                 recheck_parked(now, skip=i)
             run_applies(i, k, now, now, now)
         elif kind == "crash":
-            lost = k - 1 - max([s for (isl, _), s in last_send_step.items() if isl == i], default=0)
+            lost = k - 1 - max([s for (isl, _), s in last_send_step.items() if isl == i] + [join_step[i]])
             ops.append(CrashOp(i, k, now, max(0, lost)))
             status[i] = "down"
             for d in inbox[i]:
-                drop(d, "crashed")
+                if d.src != i:
+                    drop(d, "crashed")
             inbox[i] = []
             pending[i] = []
+            closed.difference_update({c for c in closed if c[0] == i})
             t_c, down_steps = crash_info[i]
             crash_info[i] = (t_c, k)
             t_up = now + down_steps * step_times[i]
@@ -372,6 +381,11 @@ def build_timeline(
     if t_stop:
         for i in list(parked) + [j for j in range(n) if status[j] in ("down", "joining")]:
             stop(i)
+    if joining:
+        import warnings
+
+        warnings.warn(f"islands {sorted(joining)} never rejoined: no donor reached a clean point "
+                      "(e.g. streaming with num_fragments * tau >= H keeps a round always in flight)")
     if parked:
         raise RuntimeError(f"timeline deadlock: islands {sorted(parked)} still waiting")
     # Deliveries nobody will ever apply (e.g. to an island that finished): drop at the end.

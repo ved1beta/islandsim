@@ -102,3 +102,25 @@ def test_joiner_gets_donor_state_exactly(tiny_scenario):
     m1 = s1.data["outer_opt"][0].state[s1.data["global"][0]]["momentum_buffer"]
     assert torch.equal(m0, m1)
     assert s1.island.step == s0.island.step == 20
+
+
+def test_streaming_crash_with_overlap_runs(tiny_scenario):
+    """Regression: crashing right after a send with tau >= 1 must not drop the island's own message."""
+    scn = tiny_scenario(total_tokens=40 * 12 * 64, global_batch_seqs=12, micro_batch_seqs=4)
+    scn.islands = [IslandConfig(gpus=[0]), IslandConfig(gpus=[1]),
+                   IslandConfig(gpus=[2], faults=[{"type": "crash", "at_step": 9, "down_steps": 3}])]
+    scn.timing.step_time_s = 1.0
+    scn.links = {"default": {"bandwidth_gbps": 1, "rtt_ms": 1}}
+    scn.algorithm = PluginConfig(name="streaming_diloco", params={"H": 8, "num_fragments": 2, "tau": 1})
+    out = run(scn, log=False)
+    assert out["faults"]["rejoins"] == 1 and math.isfinite(out["eval_loss"])
+
+
+def test_rejoined_island_applies_same_rounds_as_others():
+    """Regression: under sync_wait, every island applies every round with the same senders after a rejoin."""
+    tl = _tl([[], [], [{"type": "crash", "at_step": 12, "down_steps": 5}]], steps=60)
+    rounds = {}
+    for op in tl.ops:
+        if isinstance(op, ApplyOp):
+            rounds.setdefault(op.origin_step, set()).add(tuple(sorted(s for _, s, _ in op.msgs)))
+    assert all(len(v) == 1 for v in rounds.values()), rounds

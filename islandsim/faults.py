@@ -81,6 +81,10 @@ class FaultPlan:
                 m *= s.factor
         return m
 
+    def discard_through(self, step: int) -> None:
+        """Forget crashes scheduled at or before ``step`` (steps the island skipped while down)."""
+        self.crash_steps = [c for c in self.crash_steps if c[0] > step]
+
     def pop_crash(self, step: int) -> int | None:
         """Down time in steps if a crash is due when starting ``step``; consumes it."""
         due = None

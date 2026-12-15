@@ -362,8 +362,12 @@ def run_multi(scenario: Scenario, out_root: str = "runs", run_name: str | None =
     for op in tl.ops_for(set(layout.my_islands)):
         if isinstance(op, JoinOp):
             i, d = op.island, op.donor
-            if not layout.distributed:
+            if not layout.distributed and scenario.mode != "real":
                 flat = _pack_join_state(algo, states[d]).clone()
+            elif not layout.distributed:  # real mode: the bytes cross the donor->joiner socket
+                flat = _pack_join_state(algo, states[d])
+                transport.send(op.msg_id, flat.contiguous().view(torch.uint8), d, (i,))
+                flat = transport.recv(op.msg_id, d, i, op.nbytes, layout.device).view(torch.float32).clone()
             else:
                 if d in layout.my_islands and layout.is_leader:
                     flat = _pack_join_state(algo, states[d])

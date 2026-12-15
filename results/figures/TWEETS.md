@@ -13,7 +13,8 @@ Then real training replays it. Change the network → the clock changes, the mat
 3/
 First result was a trap. DiLoCo (4 islands, sync every 50 steps) "beat" plain DDP by 0.8%,
 across 2 seeds and at all 12 evals. Then I swept DDP's learning rate: at 8e-4 DDP lands at 2.809
-vs DiLoCo's 2.847. The win was an untuned baseline. Tune your baselines.
+vs DiLoCo's 2.847. Mostly an untuned baseline (DiLoCo gains from a higher lr too, so the fair gap
+looks like 0–2% in DDP's favour). Tune your baselines.
 [1_lr_story.png]
 
 4/

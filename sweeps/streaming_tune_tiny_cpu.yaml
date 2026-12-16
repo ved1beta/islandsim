@@ -1,0 +1,26 @@
+# Can Streaming DiLoCo match DiLoCo once tuned? The ~1% gap seen at 150M (M4) also shows on the
+# tiny CPU proxy (m3_tiny_cpu: streaming 1.1463 vs diloco 1.1352), so sweep there first for free.
+# alpha is the weight on the LOCAL params when a fragment syncs: local <- a*local + (1-a)*global.
+# alpha=0 adopts the new global fully (as DiLoCo does); alpha=1 would ignore it.
+name: streaming_tune_tiny_cpu
+overrides:
+  - "model={size: tiny, max_seq_len: 128}"
+  - "data={kind: synthetic, vocab_size: 512, synthetic_tokens: 2000000}"
+  - train.total_tokens=819200
+  - train.seq_len=128
+  - train.global_batch_seqs=32
+  - train.micro_batch_seqs=8
+  - train.lr=1.0e-3
+  - train.warmup_steps=20
+  - train.eval_interval=50
+  - train.eval_seqs=64
+  - train.compile=false
+  - train.device=cpu
+  - timing.step_time_s=0.147
+  - algorithm.params.H=50
+grid:
+  algorithm.params.alpha: [0.0, 0.25, 0.5]
+  algorithm.params.outer_lr: [0.4, 0.7]
+  algorithm.params.num_fragments: [2, 4, 8]
+runs:
+  - {scenario: scenarios/streaming_diloco_2islands_25gbps.yaml, name: streaming}

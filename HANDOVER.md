@@ -26,7 +26,7 @@ How it works, in one line: a tensor-free discrete-event timeline (`islandsim/tim
 | DiLoCo 4×2 (H=50) vs DDP, both lr 4e-4 | DiLoCo 0.77% better (2 seeds each) | DDP was untuned |
 | DDP vs DiLoCo 4×2 (H=50), both at lr 8e-4 | **DDP 0.7% better** (2.8085 vs 2.8286) | 1 seed. DDP at 1.6e-3 may be better still; DiLoCo at 1.6e-3 not run |
 | DiLoCo vs Streaming DiLoCo, 25 Gbps / 150 ms | Tuned Streaming (outer lr 0.7, α 0.25, 8 fragments): **0.7% better** (2.8363 vs 2.8553) and blocked 0% vs 1.8% | At the old defaults (outer lr 0.4, α 0.5, 4 fragments) Streaming was 1.1% worse. Tuning came from a free CPU sweep (`results/m4/STREAMING_TUNE.md`). 1 seed |
-| Streaming fp32 vs Streaming int4 + error feedback | 7.8× fewer bytes (67.2 → 8.7 GB), same loss (2.8870 vs 2.8872) | 1 seed |
+| Streaming fp32 vs Streaming int4 + error feedback | 7.8× fewer bytes (67.3 → 8.7 GB), same loss: 2.8879 vs 2.8881 at step 4,000 on the tuned settings; 2.8870 vs 2.8872 at the end on the old defaults | 1 seed. The tuned int4 run was capped at step ~4,300 by budget |
 | Time blocked on communication, by scenario (timeline only) | ideal 0%, 25 Gbps 1.8%, internet mesh 20.5%, ring 36.2%, slow island 45%, internet H=50 fp32 84.7% | simulated |
 | Slow island at 0.4× speed: wait vs drop late vs fold late updates back in | loss ±0% / +0.8% / +8.7% (toy CPU model); wall clock 2,100 s → 1,410 s with drop_late (150M timeline) | the loss numbers are from the toy model, not 150M |
 | Real TCP vs link model | within 9% on all 6 configs; trained model bit-identical to virtual mode | loopback only |
@@ -35,7 +35,7 @@ DDP at lr 1.6e-3 reached 2.812 at step 4,500 before it was preempted (DiLoCo at 
 
 ## Open items
 
-1. **Baselines are settled enough to build on** (done 2026-12-16): DiLoCo is 0.7% behind DDP at matched lr, and tuned Streaming beats DiLoCo. Use the tuned Streaming settings (outer lr 0.7, α 0.25, 8 fragments) for everything built on Streaming. Still open, if budget allows: DDP and DiLoCo at lr 1.6e-3, a second seed, and int4 rerun with the tuned Streaming settings.
+1. **Baselines are settled enough to build on** (done 2026-12-16): DiLoCo is 0.7% behind DDP at matched lr, and tuned Streaming beats DiLoCo. Use the tuned Streaming settings (outer lr 0.7, α 0.25, 8 fragments) for everything built on Streaming. Still open, if budget allows: DDP and DiLoCo at lr 1.6e-3, a second seed, (int4 on the tuned settings is done, to step 4,000).
 2. **α convention:** in islandsim α is the weight kept on the local params. Moving toward DiLoCo means α → 0, not α → 1.
 3. **Pick a research direction.** Recommended first: **merge policies for slow or failing islands.**
    - It has the strongest early signal (dropping late updates: −33% wall clock for +0.8% loss).
@@ -74,7 +74,8 @@ uv venv --python 3.12 && uv pip install -e ".[data,report,dev]"
 
 ### GPU runs on Modal
 
-- About $110 of the $120 Modal credit is spent (estimate from GPU-minutes, not checked against the dashboard).
+- The $120 Modal credit is used up (the last ~$7 went to the tuned int4 run on 2026-12-16).
+- `train_multi --max-seconds N` stops training after N seconds of real time and still saves the evals so far (budget cap).
 - Volumes: `islandsim-data` (tokenized FineWeb-Edu shards) and `islandsim-runs` (run outputs).
 - Always launch detached, with the image builder pinned:
 

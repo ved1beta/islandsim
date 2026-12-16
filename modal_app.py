@@ -59,7 +59,7 @@ def train_remote(scenario: str, overrides: list[str], name: str | None) -> dict:
 
 
 @app.function(gpu="H100:8", timeout=60 * 60, volumes={"/data": data_vol, "/runs": runs_vol})
-def train_multi_remote(scenario: str, overrides: list[str], name: str, nproc: int) -> None:
+def train_multi_remote(scenario: str, overrides: list[str], name: str, nproc: int, max_seconds: int = 0) -> None:
     import os
     import sys
     import time
@@ -74,15 +74,18 @@ def train_multi_remote(scenario: str, overrides: list[str], name: str, nproc: in
     for o in overrides:
         cmd += ["-o", o]
     try:
-        subprocess.run(cmd, check=True, cwd="/root")
+        # max_seconds > 0 stops training early (budget cap); evals written so far are kept.
+        subprocess.run(cmd, check=True, cwd="/root", timeout=max_seconds or None)
+    except subprocess.TimeoutExpired:
+        print(f"stopped at the {max_seconds}s budget cap")
     finally:
         runs_vol.commit()
 
 
 @app.function(gpu="H100:4", timeout=90 * 60, volumes={"/data": data_vol, "/runs": runs_vol})
-def train_multi4_remote(scenario: str, overrides: list[str], name: str, nproc: int) -> None:
+def train_multi4_remote(scenario: str, overrides: list[str], name: str, nproc: int, max_seconds: int = 0) -> None:
     """Same as train_multi_remote on 4 GPUs (8-GPU capacity is sometimes scarce)."""
-    train_multi_remote.local(scenario, overrides, name, nproc)
+    train_multi_remote.local(scenario, overrides, name, nproc, max_seconds)
 
 
 @app.local_entrypoint()
@@ -96,8 +99,8 @@ def train(scenario: str, overrides: str = "", name: str = ""):
 
 
 @app.local_entrypoint()
-def train_multi(scenario: str, name: str, overrides: str = "", nproc: int = 8):
+def train_multi(scenario: str, name: str, overrides: str = "", nproc: int = 8, max_seconds: int = 0):
     """``overrides`` is split on ';' if it contains one (for values with commas), else on ','."""
     ovs = [o for o in overrides.split(";" if ";" in overrides else ",") if o]
     fn = train_multi4_remote if nproc == 4 else train_multi_remote
-    fn.remote(scenario, ovs, name, nproc)
+    fn.remote(scenario, ovs, name, nproc, max_seconds)

@@ -26,4 +26,5 @@ worse than DiLoCo (2.8870 vs 2.8553). The same gap shows on the tiny CPU proxy f
   Sweeping α toward 1 would move the wrong way.
 - Fragment count matters at outer lr 0.4 (F=2 is worst), barely at 0.7.
 - Caveats: tiny model, synthetic data, 200 steps, one seed. Gaps of ~0.001 are within noise.
-  The 150M confirmation run uses outer lr 0.7, α 0.25, F 8 (`m4_streaming_25g_tuned`).
+  The 150M confirmation run (outer lr 0.7, α 0.25, F 8, `m4_streaming_25g_tuned`) reached
+  **2.8363 vs DiLoCo's 2.8553**: the proxy's ranking held at 150M.

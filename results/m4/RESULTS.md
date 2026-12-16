@@ -8,6 +8,7 @@ H=100. Streaming: 4 strided fragments, τ=1, α=0.5, outer lr 0.4.
 | DiLoCo, H=100 | **2.8553** | 1.8% | 67.6 GB | 855 s |
 | Streaming DiLoCo, fp32 | 2.8870 | **0.0%** | 67.2 GB | 840 s |
 | Streaming DiLoCo, int4 + EF | 2.8872 | **0.0%** | **8.7 GB** | 840 s |
+| **Streaming DiLoCo, tuned** (outer lr 0.7, α 0.25, F 8) | **2.8363** | **0.0%** | ≈67 GB | 840 s |
 
 - **Checkpoint: half met.**
   - Test 3 (Streaming with one fragment, τ=0, α=0 equals DiLoCo bit for bit) passes.
@@ -27,3 +28,11 @@ H=100. Streaming: 4 strided fragments, τ=1, α=0.5, outer lr 0.4.
     can't help. Only compression does: int4 cuts the blocked time from 56% to 13%.
 - Not comparable with M2's numbers: H=100 and 2 islands here vs H=50 and 4 islands, all at
   lr 4e-4.
+
+## Update: Streaming tuned (seed 0)
+
+The defaults were the problem. With outer lr 0.7 (DiLoCo's value), α 0.25 and 8 fragments, picked
+from the free CPU sweep in `STREAMING_TUNE.md`, Streaming DiLoCo reaches **2.8363 vs DiLoCo's
+2.8553 (0.7% better) while blocked 0% of the time vs 1.8%.** The M4 checkpoint ("Streaming hides
+communication at similar loss") is now met. One seed; the int4 run used the old defaults and
+should be repeated with the tuned settings.

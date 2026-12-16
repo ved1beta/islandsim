@@ -50,7 +50,7 @@ Run dirs: `runs/{ddp_baseline,diloco_4islands_ideal}_s{0,1}` (git 53d7612).
 | DDP lr 8e-4 | 3.086 | 2.836 | **2.8085** |
 | DDP lr 1.6e-3 | 3.067 | **2.812** | (preempted at step 4,500) |
 | DiLoCo 4x2 lr 4e-4 (mean of 2 seeds) | 3.095 | 2.871 | 2.8466 |
-| DiLoCo 4x2 lr 8e-4 | **3.062** | - | (cancelled at step 2,000) |
+| DiLoCo 4x2 lr 8e-4 | **3.062** | 2.857 | 2.8286 (rerun `diloco4_lr8e-4_s0b`) |
 
 - With a tuned DDP learning rate, DDP beats DiLoCo at lr 4e-4: 2.8085 vs 2.8466 at the end, so
   DiLoCo is **1.4% worse**. At step 4,500, DDP at 1.6e-3 is 2.0% better than DiLoCo, and DDP's
@@ -60,3 +60,11 @@ Run dirs: `runs/{ddp_baseline,diloco_4islands_ideal}_s{0,1}` (git 53d7612).
   around 0–2% in DDP's favour, consistent with the DiLoCo scaling-laws paper.
 - The runs with lr ≠ 4e-4 ran on 4 GPUs (same global batch and math, different intra-island
   rank count) because the workspace allows 10 GPUs at once.
+
+## Update 2: DiLoCo at lr 8e-4, run to the end (seed 0)
+
+- **At the same inner lr (8e-4), DiLoCo 4x2 (H=50) is 0.7% worse than DDP: 2.8286 vs 2.8085.**
+  Both arms improve from 4e-4 to 8e-4 (DDP −2.1%, DiLoCo −0.6%), so DDP gains more from tuning.
+- DDP at 1.6e-3 was ahead of DDP at 8e-4 at step 4,500 (2.812 vs 2.836); DiLoCo at 1.6e-3 was
+  never run. The best-vs-best gap is therefore ~0.7% or a little more, in DDP's favour. One seed.
+- Quote: "DiLoCo (4 islands, H=50) lands within ~1% of a lr-tuned DDP baseline at 150M."

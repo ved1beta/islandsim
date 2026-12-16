@@ -5,16 +5,18 @@ H=100. Streaming: 4 strided fragments, τ=1, α=0.5, outer lr 0.4.
 
 | run | final eval loss | comm-blocked | bytes sent | sim time |
 |---|---|---|---|---|
-| DiLoCo, H=100 | *pending* (`m4_diloco_25g` on the Modal volume) | 1.8% | 67.6 GB | 855 s |
+| DiLoCo, H=100 | **2.8553** | 1.8% | 67.6 GB | 855 s |
 | Streaming DiLoCo, fp32 | 2.8870 | **0.0%** | 67.2 GB | 840 s |
 | Streaming DiLoCo, int4 + EF | 2.8872 | **0.0%** | **8.7 GB** | 840 s |
 
-- **Checkpoint.**
+- **Checkpoint: half met.**
   - Test 3 (Streaming with one fragment, τ=0, α=0 equals DiLoCo bit for bit) passes.
-  - Streaming's communication-blocked fraction is 0.0% against DiLoCo's 1.8%, on the same link.
-  - The DiLoCo loss run (the "at similar loss" half) was cancelled by a client network blip,
-    then relaunched; it is queued on Modal. Its communication numbers come from the timeline
-    and are exact.
+  - Streaming hides all communication on this link: 0.0% blocked against DiLoCo's 1.8%.
+  - **But it does not match DiLoCo's loss: 2.8870 vs 2.8553, 1.1% worse.** That cost is far
+    larger than the 1.8% of wall clock it saves at 25 Gbit/s. Untuned suspects, in order:
+    mixing α=0.5 (the local model is pulled halfway back to a one-step-stale global), outer lr
+    0.4 carried over from the paper's larger-scale setting, and only 4 fragments for 150M.
+    One seed each.
 - **int4 with error feedback is free here**: 7.8× fewer bytes and +0.0002 loss (2.8872 vs
   2.8870).
 - **Bandwidth sweep** (timeline only, `comm_vs_bandwidth.png`, `../figures/3_bandwidth_sweep.png`):
